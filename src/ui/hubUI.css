@@ -1,0 +1,448 @@
+/* =====================================================================
+   hubUI.css — Multi-Tab Career Hub (TEE OFF | PRO SHOP | LOCKER ROOM | LEADERBOARD)
+   Matches Links Tour 2001 EA Sports broadcast look (zero blur, mobile-first).
+   ===================================================================== */
+
+.gui-menu {
+  padding-top: calc(64px + var(--sat)) !important;
+}
+.is-hub-overlay .gui-menu {
+  visibility: hidden !important;
+  pointer-events: none !important;
+}
+
+.hub-root {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: 20;
+  font-family: "Arial Narrow", "Roboto Condensed", "Helvetica Neue", "Segoe UI", Roboto, Arial, sans-serif;
+  font-stretch: condensed;
+  color: #f7f7f2;
+  user-select: none;
+  -webkit-user-select: none;
+}
+.hub-root *, .hub-root *::before, .hub-root *::after { box-sizing: border-box; }
+.hub-root [hidden] { display: none !important; }
+
+/* --- Top Navigation Tab Bar --- */
+.hub-bar {
+  pointer-events: auto;
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: calc(6px + env(safe-area-inset-top, 0px)) calc(10px + env(safe-area-inset-right, 0px)) 6px calc(10px + env(safe-area-inset-left, 0px));
+  background: linear-gradient(180deg, #16346a, #0b1f3a);
+  border-bottom: 2px solid #e8b931;
+  box-shadow: 0 2px 0 #000;
+  z-index: 5;
+}
+
+.hub-tabs {
+  display: flex;
+  gap: 4px;
+  flex: 1;
+  min-width: 0;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+.hub-tabs::-webkit-scrollbar { display: none; }
+
+.hub-tab {
+  flex: 0 0 auto;
+  min-height: 40px;
+  padding: 0 13px;
+  font-family: "Arial Black", "Helvetica Neue", Arial, sans-serif;
+  font-style: italic;
+  font-size: 13px;
+  letter-spacing: 0.04em;
+  color: #c8d6e8;
+  background: rgba(6, 18, 13, 0.72);
+  border: 1px solid #000;
+  border-top-color: rgba(255, 255, 255, 0.22);
+  border-radius: 2px;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.hub-tab[aria-selected="true"] {
+  color: #1a1200;
+  background: linear-gradient(180deg, #ffd967, #e8b931 60%, #b98a12);
+  border-top-color: #fff2b3;
+}
+.hub-tab:active { transform: translateY(1px); }
+
+.hub-coins {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 40px;
+  padding: 0 12px;
+  background: #06140e;
+  border: 2px solid #e8b931;
+  border-radius: 2px;
+  font-family: "Arial Black", "Helvetica Neue", Arial, sans-serif;
+  font-size: 15px;
+  color: #ffd967;
+  letter-spacing: 0.04em;
+}
+.hub-coin-dot {
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 35% 30%, #fff3b0, #e8b931 65%, #9c6e0a);
+  border: 1px solid #000;
+  display: inline-block;
+}
+
+/* --- Full Tab Views (Pro Shop / Locker Room / Leaderboard) --- */
+.hub-view {
+  pointer-events: auto;
+  position: absolute;
+  top: calc(54px + env(safe-area-inset-top, 0px));
+  left: 0;
+  right: 0;
+  bottom: 0;
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+  padding: 12px calc(14px + env(safe-area-inset-right, 0px)) calc(18px + env(safe-area-inset-bottom, 0px)) calc(14px + env(safe-area-inset-left, 0px));
+  background: linear-gradient(180deg, rgba(10, 26, 20, 0.90), rgba(7, 19, 15, 0.95));
+}
+
+/* Locker room leaves the left side open so you see your live rotating 3D golfer! */
+.hub-view-locker {
+  pointer-events: none;
+  background: linear-gradient(90deg, rgba(10, 26, 20, 0.08) 0%, rgba(10, 26, 20, 0.16) 40%, rgba(10, 26, 20, 0.92) 55%, rgba(7, 19, 15, 0.96) 100%);
+  display: flex;
+  justify-content: flex-end;
+  padding: 12px;
+}
+.hub-locker-drawer {
+  pointer-events: auto;
+  width: min(560px, 100%);
+  height: 100%;
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+  background: linear-gradient(180deg, rgba(16, 40, 31, 0.94), rgba(10, 26, 20, 0.95));
+  border: 1px solid #000;
+  border-top: 3px solid #e8b931;
+  padding: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.hub-locker-badge {
+  position: absolute;
+  left: 16px;
+  bottom: 18px;
+  padding: 6px 12px;
+  background: rgba(11, 31, 58, 0.9);
+  border: 1px solid #e8b931;
+  font-size: 12px;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  color: #ffd967;
+  pointer-events: none;
+}
+
+@media (max-width: 780px) {
+  .hub-view-locker {
+    background: linear-gradient(180deg, rgba(10, 26, 20, 0.05) 0%, rgba(10, 26, 20, 0.12) 34%, rgba(10, 26, 20, 0.94) 44%);
+    align-items: flex-end;
+    justify-content: center;
+    padding: 0;
+  }
+  .hub-locker-drawer {
+    width: 100%;
+    height: 60%;
+  }
+  .hub-locker-badge {
+    left: 10px;
+    top: 10px;
+    bottom: auto;
+  }
+}
+
+.hub-inner {
+  max-width: 1080px;
+  margin: 0 auto;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.hub-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+  border-bottom: 2px solid rgba(232, 185, 49, 0.4);
+  padding-bottom: 8px;
+}
+.hub-head h2 {
+  margin: 0;
+  font-family: "Arial Black", "Helvetica Neue", Arial, sans-serif;
+  font-style: italic;
+  font-size: clamp(20px, 4vw, 28px);
+  color: #ffd967;
+  text-shadow: 2px 2px 0 #000;
+}
+.hub-head-sub {
+  font-size: 13px;
+  font-weight: 700;
+  color: #b7c7b9;
+  letter-spacing: 0.04em;
+}
+
+/* --- Sub-filter Pills --- */
+.hub-pills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+.hub-pill {
+  min-height: 38px;
+  padding: 0 12px;
+  font-weight: 800;
+  font-size: 12px;
+  letter-spacing: 0.08em;
+  color: #c9d6cf;
+  background: #0c1d16;
+  border: 1px solid #000;
+  border-top-color: #2e4a3e;
+  cursor: pointer;
+}
+.hub-pill[aria-pressed="true"] {
+  color: #1a1200;
+  background: linear-gradient(180deg, #ffd967, #e8b931);
+  border-top-color: #fff2b3;
+}
+
+/* --- Pro Shop Club Grid --- */
+.hub-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+  gap: 10px;
+}
+
+.hub-card {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 11px;
+  background: linear-gradient(180deg, rgba(18, 44, 34, 0.94), rgba(10, 26, 20, 0.94));
+  border: 1px solid #000;
+  box-shadow: inset 1px 1px 0 rgba(255, 255, 255, 0.16), inset -1px -1px 0 rgba(0, 0, 0, 0.6);
+}
+.hub-card.is-equipped {
+  border: 2px solid #e8b931;
+}
+
+.hub-card-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+.hub-brand {
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 0.12em;
+  color: #ffd967;
+  padding: 2px 6px;
+  background: #0b1f3a;
+  border: 1px solid #000;
+}
+.hub-tier {
+  font-size: 10px;
+  font-weight: 900;
+  letter-spacing: 0.1em;
+  padding: 2px 6px;
+  border: 1px solid #000;
+  background: #2b3d35;
+  color: #e4ede8;
+}
+.hub-tier[data-tier="TOUR"], .hub-tier[data-tier="PRO"] { background: #1f5fd1; color: #fff; }
+.hub-tier[data-tier="MASTER"] { background: #8c2fb8; color: #fff; }
+.hub-tier[data-tier="LEGEND"] { background: #e8b931; color: #1a1200; }
+
+.hub-card-title {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.hub-swatch {
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  border: 2px solid #fff;
+  box-shadow: 0 0 0 1px #000;
+  flex: none;
+}
+.hub-card h3 {
+  margin: 0;
+  font-family: "Arial Black", "Helvetica Neue", Arial, sans-serif;
+  font-size: 15px;
+  color: #f7f7f2;
+  line-height: 1.1;
+}
+.hub-desc {
+  margin: 0;
+  font-size: 12px;
+  color: #b7c7b9;
+  line-height: 1.25;
+}
+
+/* --- 1..10 Club Metric Bars --- */
+.hub-stats {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 6px;
+  background: rgba(0, 0, 0, 0.32);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+}
+.hub-stat-row {
+  display: grid;
+  grid-template-columns: 44px 1fr 34px;
+  align-items: center;
+  gap: 6px;
+  font-size: 11px;
+  font-weight: 800;
+}
+.hub-stat-lbl { color: #9db8a8; letter-spacing: 0.08em; }
+.hub-stat-val { text-align: right; color: #ffd967; }
+.hub-stat-bar {
+  height: 8px;
+  background: #07130e;
+  border: 1px solid #000;
+  overflow: hidden;
+}
+.hub-stat-fill {
+  height: 100%;
+  background: linear-gradient(90deg, #3fae49, #9bd34a 65%, #ffd967);
+}
+
+/* --- Action Buttons --- */
+.hub-act-btn {
+  margin-top: auto;
+  min-height: 40px;
+  width: 100%;
+  font-family: "Arial Black", "Helvetica Neue", Arial, sans-serif;
+  font-size: 13px;
+  letter-spacing: 0.06em;
+  border: 1px solid #000;
+  border-radius: 2px;
+  cursor: pointer;
+}
+.hub-act-buy {
+  color: #1a1200;
+  background: linear-gradient(180deg, #ffd967, #e8b931 55%, #b98a12);
+  border-top-color: #fff2b3;
+}
+.hub-act-buy:disabled {
+  color: #9ba8a1;
+  background: #23302a;
+  cursor: default;
+}
+.hub-act-equip {
+  color: #f7f7f2;
+  background: linear-gradient(180deg, #24508f, #0b1f3a);
+  border-top-color: #4d79bd;
+}
+.hub-act-equipped {
+  color: #081f0d;
+  background: linear-gradient(180deg, #7be36e, #3fae49);
+  border-top-color: #c8ffbe;
+  cursor: default;
+}
+
+/* --- Locker Room Grid --- */
+.hub-apparel-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(215px, 1fr));
+  gap: 8px;
+}
+
+/* --- Leaderboard & Career Stats --- */
+.hub-career-strip {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(115px, 1fr));
+  gap: 6px;
+}
+.hub-kpi {
+  padding: 8px 10px;
+  background: linear-gradient(180deg, #16346a, #0b1f3a);
+  border: 1px solid #000;
+  border-left: 3px solid #e8b931;
+}
+.hub-kpi small {
+  display: block;
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 0.1em;
+  color: #b7c7e6;
+}
+.hub-kpi b {
+  font-family: "Arial Black", "Helvetica Neue", Arial, sans-serif;
+  font-size: 20px;
+  color: #ffd967;
+}
+
+.hub-lb-table {
+  width: 100%;
+  border-collapse: collapse;
+  background: rgba(8, 22, 16, 0.92);
+  border: 2px solid #000;
+  font-size: 14px;
+}
+.hub-lb-table th {
+  text-align: left;
+  padding: 8px 10px;
+  background: linear-gradient(180deg, #16346a, #0b1f3a);
+  color: #ffd967;
+  font-size: 11px;
+  letter-spacing: 0.1em;
+  border-bottom: 2px solid #000;
+}
+.hub-lb-table td {
+  padding: 8px 10px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+  font-weight: 700;
+}
+.hub-lb-table tr.is-user {
+  background: rgba(232, 185, 49, 0.18);
+}
+.hub-lb-pos {
+  font-family: "Arial Black", Arial, sans-serif;
+  color: #ffd967;
+  width: 44px;
+}
+.hub-lb-score {
+  font-family: "Arial Black", Arial, sans-serif;
+  text-align: center;
+  width: 60px;
+}
+.hub-lb-par {
+  font-family: "Arial Black", Arial, sans-serif;
+  text-align: center;
+  width: 64px;
+  background: #fff;
+  color: #000;
+  border: 1px solid #000;
+}
+.hub-lb-par[data-sign="under"] { color: #c00; }
+.hub-you-tag {
+  margin-left: 6px;
+  padding: 1px 5px;
+  font-size: 10px;
+  font-weight: 900;
+  background: #e8b931;
+  color: #1a1200;
+  border: 1px solid #000;
+}
