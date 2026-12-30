@@ -328,7 +328,277 @@
   background: linear-gradient(90deg, #3fae49, #9bd34a 65%, #ffd967);
 }
 
-/* --- Action Buttons --- */
+/* --- Brawl Stars–Style Horizontal Club Marketplace Carousel --- */
+.hub-view-shop {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  padding-left: 0;
+  padding-right: 0;
+  background:
+    radial-gradient(circle at 50% 42%, rgba(28, 86, 58, 0.55) 0%, rgba(9, 22, 34, 0.94) 68%, rgba(6, 14, 22, 0.98) 100%);
+}
+
+.bs-shop-shell {
+  width: 100%;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 6px 0 10px;
+}
+
+.bs-shop-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 0 calc(16px + env(safe-area-inset-right, 0px)) 0 calc(16px + env(safe-area-inset-left, 0px));
+}
+.bs-shop-head h2 {
+  margin: 0;
+  font-family: "Arial Black", "Helvetica Neue", Arial, sans-serif;
+  font-style: italic;
+  font-size: clamp(20px, 4vw, 30px);
+  color: #ffd967;
+  text-shadow: 2px 2px 0 #000, 0 0 14px rgba(232, 185, 49, 0.35);
+  letter-spacing: 0.02em;
+}
+.bs-nav-btns {
+  display: flex;
+  gap: 6px;
+}
+.bs-arrow {
+  width: 44px;
+  height: 44px;
+  font-size: 18px;
+  font-weight: 900;
+  color: #1a1200;
+  background: linear-gradient(180deg, #ffe27a, #e8b931);
+  border: 2px solid #000;
+  border-radius: 6px;
+  box-shadow: 0 3px 0 #000;
+  cursor: pointer;
+}
+.bs-arrow:active { transform: translateY(2px); box-shadow: 0 1px 0 #000; }
+
+.bs-carousel-wrap {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  align-items: center;
+}
+
+.bs-track {
+  display: flex;
+  align-items: stretch;
+  gap: 18px;
+  width: 100%;
+  padding: 14px max(24px, calc(50vw - 155px));
+  overflow-x: auto;
+  overflow-y: hidden;
+  scroll-snap-type: x mandatory;
+  -webkit-overflow-scrolling: touch;
+  scrollbar-width: none;
+  cursor: grab;
+}
+.bs-track:active { cursor: grabbing; }
+.bs-track::-webkit-scrollbar { display: none; }
+
+.bs-card {
+  flex: 0 0 min(296px, 80vw);
+  scroll-snap-align: center;
+  display: flex;
+  flex-direction: column;
+  border-radius: 14px;
+  border: 4px solid #000;
+  overflow: hidden;
+  box-shadow: 0 10px 0 rgba(0, 0, 0, 0.65), inset 0 2px 0 rgba(255, 255, 255, 0.32);
+  background: #101e2b;
+  transition: transform 0.16s ease-out;
+}
+.bs-card.is-equipped {
+  border-color: #ffe26a;
+  box-shadow: 0 10px 0 rgba(0, 0, 0, 0.72), 0 0 0 2px #000;
+}
+
+/* Bold Brawl Stars–style rarity gradients per tier */
+.bs-card[data-tier="STARTER"] { background: linear-gradient(165deg, #5f7069 0%, #2a3430 62%, #18201d 100%); }
+.bs-card[data-tier="AMATEUR"] { background: linear-gradient(165deg, #3c864e 0%, #1c4a28 62%, #102a17 100%); }
+.bs-card[data-tier="CLUB"]    { background: linear-gradient(165deg, #2e7fb8 0%, #15456d 62%, #0c263c 100%); }
+.bs-card[data-tier="TOUR"]    { background: linear-gradient(165deg, #1f65e0 0%, #123482 62%, #0a1b47 100%); }
+.bs-card[data-tier="PRO"]     { background: linear-gradient(165deg, #d93c46 0%, #7d1924 62%, #3f0a11 100%); }
+.bs-card[data-tier="MASTER"]  { background: linear-gradient(165deg, #a644e0 0%, #5a1c8a 62%, #2b0b46 100%); }
+.bs-card[data-tier="LEGEND"]  { background: linear-gradient(165deg, #ffd24d 0%, #c98614 58%, #5e3b05 100%); }
+.bs-card[data-tier="MYTHIC"]  {
+  background: linear-gradient(155deg, #22e864 0%, #0d943b 42%, #d4a61e 78%, #107833 100%);
+  border-color: #ffe26a;
+  box-shadow: 0 10px 0 rgba(0, 0, 0, 0.72), 0 0 22px rgba(46, 232, 102, 0.55);
+}
+
+.bs-ribbon {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 7px 12px;
+  background: rgba(0, 0, 0, 0.55);
+  border-bottom: 3px solid #000;
+  font-family: "Arial Black", "Helvetica Neue", Arial, sans-serif;
+  font-style: italic;
+  font-size: 12px;
+  letter-spacing: 0.06em;
+  color: #fff;
+}
+.bs-ribbon[data-tier="LEGEND"] { color: #ffe57a; }
+.bs-ribbon[data-tier="MYTHIC"] { color: #6eff98; background: linear-gradient(90deg, #073315, #2f2504, #073315); }
+.bs-ribbon small {
+  font-style: normal;
+  font-size: 10px;
+  letter-spacing: 0.1em;
+  color: #d6e4f2;
+}
+
+.bs-art-stage {
+  height: clamp(115px, 24vh, 172px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 8px;
+  position: relative;
+}
+.bs-art-svg {
+  width: 100%;
+  height: 100%;
+  filter: drop-shadow(0 6px 0 rgba(0, 0, 0, 0.4));
+}
+
+.bs-card-body {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  padding: 10px 12px 12px;
+  background: linear-gradient(180deg, rgba(6, 14, 22, 0.72), rgba(6, 14, 22, 0.92));
+  border-top: 3px solid #000;
+}
+.bs-card-body h3 {
+  margin: 0;
+  font-family: "Arial Black", "Helvetica Neue", Arial, sans-serif;
+  font-style: italic;
+  font-size: 18px;
+  line-height: 1.05;
+  color: #fff;
+  text-shadow: 2px 2px 0 #000;
+}
+.bs-desc {
+  margin: 0;
+  font-size: 12px;
+  line-height: 1.25;
+  color: #d0dfd6;
+  min-height: 30px;
+}
+
+.bs-stats {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  padding: 7px 8px;
+  background: rgba(0, 0, 0, 0.48);
+  border: 2px solid #000;
+  border-radius: 6px;
+}
+.bs-stat-row {
+  display: grid;
+  grid-template-columns: 38px 1fr 48px;
+  align-items: center;
+  gap: 6px;
+  font-size: 11px;
+  font-weight: 900;
+}
+.bs-stat-lbl { color: #b6d0c0; letter-spacing: 0.08em; }
+.bs-stat-val { text-align: right; color: #ffd967; white-space: nowrap; }
+.bs-stat-row.is-overdrive .bs-stat-val { color: #6eff98; }
+.bs-stat-bar {
+  height: 10px;
+  background: #060e12;
+  border: 1.5px solid #000;
+  border-radius: 4px;
+  overflow: hidden;
+}
+.bs-stat-fill {
+  height: 100%;
+  background: linear-gradient(90deg, #3fae49, #9ee04a 60%, #ffd967);
+}
+.bs-stat-fill.is-mythic {
+  background: linear-gradient(90deg, #22e864, #ffe26a 55%, #38ff7a);
+}
+
+.bs-act-btn {
+  margin-top: auto;
+  min-height: 46px;
+  width: 100%;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  font-family: "Arial Black", "Helvetica Neue", Arial, sans-serif;
+  font-style: italic;
+  font-size: 16px;
+  letter-spacing: 0.04em;
+  border: 3px solid #000;
+  border-radius: 8px;
+  box-shadow: 0 4px 0 #000;
+  cursor: pointer;
+}
+.bs-act-btn:active:not(:disabled) { transform: translateY(2px); box-shadow: 0 2px 0 #000; }
+.bs-act-btn.is-buy {
+  color: #1a1200;
+  background: linear-gradient(180deg, #ffe682, #e8b931 55%, #bd8d10);
+}
+.bs-act-btn.is-buy:disabled {
+  color: #9ba8a1;
+  background: #283430;
+  cursor: default;
+}
+.bs-act-btn.is-equip {
+  color: #fff;
+  background: linear-gradient(180deg, #3474d6, #143c80);
+}
+.bs-act-btn.is-equipped {
+  color: #06210c;
+  background: linear-gradient(180deg, #7bff8e, #2dc954);
+  cursor: default;
+}
+
+.bs-dots {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 6px;
+  padding: 2px 12px 4px;
+  flex-wrap: wrap;
+}
+.bs-dot {
+  width: 12px;
+  height: 12px;
+  padding: 0;
+  border-radius: 50%;
+  border: 2px solid #000;
+  background: #405249;
+  cursor: pointer;
+}
+.bs-dot.is-active {
+  width: 28px;
+  border-radius: 6px;
+  background: #ffd967;
+}
+.bs-dot[data-tier="MYTHIC"].is-active {
+  background: linear-gradient(90deg, #22e864, #ffd967);
+}
+
+/* --- Action Buttons (Locker Room) --- */
 .hub-act-btn {
   margin-top: auto;
   min-height: 40px;

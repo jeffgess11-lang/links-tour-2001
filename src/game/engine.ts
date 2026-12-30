@@ -18,6 +18,11 @@ import {
   type Units,
 } from '../ui/golfUI';
 import { createHubUI, type HubTab, type HubUIController } from '../ui/hubUI';
+import {
+  createSwipeSwingUI,
+  type SwingControlMode,
+  type SwipeSwingController,
+} from '../ui/swipeSwing';
 import { GolfAudio } from './audio';
 import { COURSE_PARS, getCourse, sampleCourse } from './courses';
 import { GolfNetwork, type RoomStatePayload, type RoundStartPayload } from './network';
@@ -54,6 +59,10 @@ function detectDefaultQuality(): Quality {
 export class GolfEngine {
   private ui: GolfUIController;
   private hub: HubUIController;
+  private swipeUI: SwipeSwingController;
+  private swingControlMode: SwingControlMode =
+    /Android|iPhone|iPad|Mobile/i.test(navigator.userAgent) ? 'swipe' : 'click';
+  private swipeDragging = false;
   private progression = new ProgressionStore();
   private renderer: GolfRenderer;
   private audio = new GolfAudio();
@@ -171,6 +180,36 @@ export class GolfEngine {
     });
     this.progression.subscribe(() => {
       this.patchUI({ clubs: this.getScaledClubs() });
+    });
+
+    this.swipeUI = createSwipeSwingUI(uiContainer, this.swingControlMode, {
+      onModeChange: (mode) => {
+        this.swingControlMode = mode;
+        this.swipeDragging = false;
+        this.ui.showBanner(mode === 'swipe' ? 'SWIPE SWING: PULL ↓ FLICK ↑' : 'CLASSIC 3-CLICK SWING', 'info');
+      },
+      onPullStart: () => {
+        this.audio.unlock();
+        if (!this.canLocalAdjust()) return;
+        this.swipeDragging = true;
+        this.audio.playUiTick(1);
+        this.patchUI({ swingPhase: 'power', swingPower: 0, swingAccuracy: 0, cameraMode: 'follow' });
+      },
+      onPullUpdate: (power) => {
+        if (!this.swipeDragging) return;
+        this.patchUI({ swingPower: power });
+      },
+      onSwipeRelease: (power, accuracy) => {
+        if (!this.swipeDragging) return;
+        this.swipeDragging = false;
+        this.audio.playUiTick(3);
+        this.commitLocalShot(power, accuracy);
+      },
+      onPullCancel: () => {
+        this.swipeDragging = false;
+        const isPutt = this.uiState.lie === 'GREEN' || CLUB_SPECS[this.uiState.clubIndex]?.kind === 'putter';
+        this.patchUI({ swingPhase: isPutt ? 'putting' : 'idle', swingPower: 0, swingAccuracy: 0 });
+      },
     });
 
     this.bindInputListeners(canvas);
@@ -305,6 +344,14 @@ export class GolfEngine {
     this.ui.update(patch);
     if (patch.screen !== undefined && this.hub) {
       this.hub.setVisible(patch.screen === 'menu');
+    }
+    if (this.swipeUI) {
+      const inGame = this.uiState.screen === 'game';
+      this.swipeUI.setVisible(inGame);
+      const canAct = inGame && !this.paused && !this.uiState.waitingFor && this.uiState.swingPhase !== 'flight';
+      this.swipeUI.setEnabled(canAct);
+      this.swipeUI.setTargetPower(this.uiState.targetPower);
+      this.swipeUI.setPutting(this.uiState.lie === 'GREEN' || CLUB_SPECS[this.uiState.clubIndex]?.kind === 'putter');
     }
   }
 
@@ -1017,9 +1064,9 @@ export class GolfEngine {
       );
     }
 
-    // Advance 3-click swing meter (high Control club sets steady the meter!)
+    // Advance 3-click swing meter (skipped while manually dragging in Swipe Mode!)
     const isPutt = this.uiState.lie === 'GREEN' || CLUB_SPECS[this.uiState.clubIndex].kind === 'putter';
-    if (this.uiState.swingPhase === 'power') {
+    if (this.uiState.swingPhase === 'power' && !this.swipeDragging) {
       const speed = (isPutt ? 0.78 : 0.96) * bon.meterSpeedMult;
       const nextP = this.uiState.swingPower + dt * speed;
       if (nextP >= 1.1) {
@@ -1125,7 +1172,7 @@ export class GolfEngine {
       dt,
       screen: screenBase,
       cameraMode: this.uiState.cameraMode,
-      swingPhase: this.uiState.swingPhase,
+      swingPhase: this.swipeDragging ? 'power' : this.uiState.swingPhase,
       swingPower: this.uiState.swingPower,
       swingAnimT: this.swingAnimT,
       ballPos,
@@ -1162,6 +1209,7 @@ export class GolfEngine {
     this.renderer.canvas.removeEventListener('pointercancel', this.onCanvasUp);
     this.network.disconnect();
     this.renderer.destroy();
+    this.swipeUI.destroy();
     this.hub.destroy();
     this.ui.destroy();
   }

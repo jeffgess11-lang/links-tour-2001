@@ -1,6 +1,6 @@
 import type { HoleCount } from '../ui/golfUI';
 
-export type ClubTier = 'STARTER' | 'AMATEUR' | 'CLUB' | 'TOUR' | 'PRO' | 'MASTER' | 'LEGEND';
+export type ClubTier = 'STARTER' | 'AMATEUR' | 'CLUB' | 'TOUR' | 'PRO' | 'MASTER' | 'LEGEND' | 'MYTHIC';
 
 export interface ClubSetDef {
   id: string;
@@ -208,6 +208,16 @@ export const CLUB_SETS: ClubSetDef[] = [
     tagline: 'Pure 10/10 across every metric. Forged in championship gold.',
     stats: { distance: 10, spin: 10, forgiveness: 10, control: 10 },
     finish: { headColor: '#c99824', faceColor: '#fff1b5', shaftColor: '#e8b931' },
+  },
+  {
+    id: 'leprechaun_mythic',
+    name: 'The Leprechaun Set',
+    brand: 'EMERALD ISLE',
+    tier: 'MYTHIC',
+    price: 7500,
+    tagline: 'Enchanted clover-forged clubs blessed with 12/10 mythic power & luck!',
+    stats: { distance: 12, spin: 12, forgiveness: 12, control: 12 },
+    finish: { headColor: '#0c7c32', faceColor: '#ffe161', shaftColor: '#2ee866' },
   },
 ];
 

@@ -3,6 +3,7 @@ import {
   CLUB_SETS,
   getClubSetBonuses,
   type ApparelCategory,
+  type ClubSetDef,
   type ProgressionStore,
 } from '../game/progression';
 import { formatToPar, type HoleCount } from './golfUI';
@@ -25,6 +26,65 @@ export interface HubUIController {
 const ESC: Record<string, string> = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' };
 const esc = (t: string) => String(t).replace(/[&<>"']/g, (c) => ESC[c]);
 
+/** Custom Brawl Stars–style gleaming golf club & bag SVG artwork colored to each exact set! */
+function buildClubArtSVG(set: ClubSetDef): string {
+  const { headColor, faceColor, shaftColor } = set.finish;
+  const isMythic = set.tier === 'MYTHIC';
+  const isLegend = set.tier === 'LEGEND';
+  const id = `art_${set.id}`;
+
+  const clover = isMythic
+    ? `<g transform="translate(158 34)">
+        <circle cx="0" cy="-10" r="8" fill="#32f06d" stroke="#083d19" stroke-width="2"/>
+        <circle cx="-10" cy="0" r="8" fill="#32f06d" stroke="#083d19" stroke-width="2"/>
+        <circle cx="10" cy="0" r="8" fill="#32f06d" stroke="#083d19" stroke-width="2"/>
+        <circle cx="0" cy="10" r="8" fill="#24cc59" stroke="#083d19" stroke-width="2"/>
+        <path d="M0 4 Q6 16 12 24" stroke="#188c3a" stroke-width="4" fill="none" stroke-linecap="round"/>
+        <circle cx="0" cy="0" r="4" fill="#ffe161"/>
+      </g>
+      <text x="26" y="42" font-size="20" fill="#ffe161" font-weight="900">✦</text>
+      <text x="48" y="24" font-size="12" fill="#ffffff" font-weight="900">✦</text>
+      <text x="166" y="102" font-size="16" fill="#ffe161" font-weight="900">✦</text>`
+    : isLegend
+      ? `<text x="28" y="38" font-size="18" fill="#fff4b8" font-weight="900">✦</text>
+         <text x="162" y="36" font-size="22" fill="#fff4b8" font-weight="900">✦</text>
+         <text x="150" y="98" font-size="14" fill="#fff4b8" font-weight="900">✦</text>`
+      : '';
+
+  return `<svg class="bs-art-svg" viewBox="0 0 200 120" aria-hidden="true">
+    <defs>
+      <radialGradient id="${id}_glow" cx="50%" cy="55%" r="50%">
+        <stop offset="0%" stop-color="${faceColor}" stop-opacity="${isMythic || isLegend ? '0.65' : '0.32'}"/>
+        <stop offset="100%" stop-color="${headColor}" stop-opacity="0"/>
+      </radialGradient>
+      <linearGradient id="${id}_head" x1="0" y1="0" x2="1" y2="1">
+        <stop offset="0%" stop-color="${faceColor}"/>
+        <stop offset="48%" stop-color="${headColor}"/>
+        <stop offset="100%" stop-color="#0d1117"/>
+      </linearGradient>
+    </defs>
+    <ellipse cx="100" cy="64" rx="82" ry="48" fill="url(#${id}_glow)"/>
+    <g transform="rotate(-14 100 66)">
+      <!-- Rear Iron -->
+      <line x1="68" y1="12" x2="108" y2="96" stroke="${shaftColor}" stroke-width="5" stroke-linecap="round"/>
+      <rect x="61" y="6" width="8" height="22" rx="3" fill="#181c22"/>
+      <polygon points="103,88 134,82 140,98 106,104" fill="${faceColor}" stroke="#000" stroke-width="2.5"/>
+    </g>
+    <g transform="rotate(8 100 66)">
+      <!-- Hero Driver -->
+      <line x1="78" y1="6" x2="96" y2="90" stroke="${shaftColor}" stroke-width="6.5" stroke-linecap="round"/>
+      <line x1="76" y1="6" x2="94" y2="90" stroke="#ffffff" stroke-opacity="0.4" stroke-width="1.5"/>
+      <rect x="73" y="2" width="10" height="24" rx="4" fill="#14171c" stroke="#000" stroke-width="2"/>
+      <!-- Oversized gleaming driver head -->
+      <path d="M88,80 C102,70 134,70 144,84 C150,94 140,108 118,110 C98,112 82,102 88,80 Z"
+            fill="url(#${id}_head)" stroke="#000" stroke-width="3.5"/>
+      <path d="M98,79 C110,74 128,74 136,83" fill="none" stroke="#ffffff" stroke-opacity="0.65" stroke-width="2.5" stroke-linecap="round"/>
+      <rect x="86" y="79" width="10" height="14" rx="2" fill="${faceColor}" stroke="#000" stroke-width="2" transform="rotate(-12 91 86)"/>
+    </g>
+    ${clover}
+  </svg>`;
+}
+
 export function createHubUI(
   container: HTMLElement,
   store: ProgressionStore,
@@ -34,6 +94,7 @@ export function createHubUI(
   let activeTab: HubTab = 'play';
   let lockerCategory: ApparelCategory = 'shirt';
   let lbHoleCount: HoleCount = 9;
+  let shopIndex = 0;
 
   const root = document.createElement('div');
   root.className = 'hub-root';
@@ -49,7 +110,7 @@ export function createHubUI(
         <i class="hub-coin-dot"></i><span data-ref="coins">0</span>
       </div>
     </header>
-    <section class="hub-view" data-ref="shopView" hidden></section>
+    <section class="hub-view hub-view-shop" data-ref="shopView" hidden></section>
     <section class="hub-view hub-view-locker" data-ref="lockerView" hidden>
       <div class="hub-locker-badge" data-ref="lockerBadge">LIVE 3D PREVIEW</div>
       <div class="hub-locker-drawer" data-ref="lockerDrawer"></div>
@@ -68,10 +129,14 @@ export function createHubUI(
   const tabBtns = Array.from(root.querySelectorAll<HTMLElement>('[data-tab]'));
 
   function statRow(label: string, val: number): string {
-    return `<div class="hub-stat-row">
-      <span class="hub-stat-lbl">${label}</span>
-      <div class="hub-stat-bar"><div class="hub-stat-fill" style="width:${val * 10}%"></div></div>
-      <span class="hub-stat-val">${val}/10</span>
+    const isOverdrive = val > 10;
+    const widthPct = Math.min(100, (val / 10) * 100);
+    return `<div class="bs-stat-row ${isOverdrive ? 'is-overdrive' : ''}">
+      <span class="bs-stat-lbl">${label}</span>
+      <div class="bs-stat-bar">
+        <div class="bs-stat-fill ${isOverdrive ? 'is-mythic' : ''}" style="width:${widthPct}%"></div>
+      </div>
+      <span class="bs-stat-val">${isOverdrive ? `${val}/10 ★` : `${val}/10`}</span>
     </div>`;
   }
 
@@ -82,43 +147,115 @@ export function createHubUI(
     const distBonusPct = Math.round((bon.distanceMult - 1) * 100);
     const spinBonusPct = Math.round((bon.spinMult - 1) * 100);
 
-    const cards = CLUB_SETS.map((set) => {
+    const cards = CLUB_SETS.map((set, idx) => {
       const owned = st.ownedClubSets.includes(set.id);
       const equipped = st.equippedClubSet === set.id;
       const canAfford = st.coins >= set.price;
       const btnHtml = equipped
-        ? `<button type="button" class="hub-act-btn hub-act-equipped" disabled>EQUIPPED</button>`
+        ? `<button type="button" class="bs-act-btn is-equipped" disabled>✓ EQUIPPED</button>`
         : owned
-          ? `<button type="button" class="hub-act-btn hub-act-equip" data-club="${set.id}">EQUIP SET</button>`
-          : `<button type="button" class="hub-act-btn hub-act-buy" data-club="${set.id}" ${canAfford ? '' : 'disabled'}>BUY · ${set.price.toLocaleString()} COINS</button>`;
+          ? `<button type="button" class="bs-act-btn is-equip" data-club="${set.id}">EQUIP SET</button>`
+          : `<button type="button" class="bs-act-btn is-buy" data-club="${set.id}" ${canAfford ? '' : 'disabled'}><i class="hub-coin-dot"></i> ${set.price.toLocaleString()}</button>`;
 
-      return `<article class="hub-card ${equipped ? 'is-equipped' : ''}">
-        <div class="hub-card-top">
-          <span class="hub-brand">${esc(set.brand)}</span>
-          <span class="hub-tier" data-tier="${set.tier}">${set.tier}</span>
+      return `<article class="bs-card ${equipped ? 'is-equipped' : ''}" data-tier="${set.tier}" data-sidx="${idx}">
+        <div class="bs-ribbon" data-tier="${set.tier}">
+          <span>${set.tier === 'MYTHIC' ? '🍀 MYTHIC 12/10' : set.tier}</span>
+          <small>${esc(set.brand)}</small>
         </div>
-        <div class="hub-card-title">
-          <span class="hub-swatch" style="background:linear-gradient(135deg,${set.finish.faceColor},${set.finish.headColor} 65%,${set.finish.shaftColor})"></span>
+        <div class="bs-art-stage">
+          ${buildClubArtSVG(set)}
+        </div>
+        <div class="bs-card-body">
           <h3>${esc(set.name)}</h3>
+          <p class="bs-desc">${esc(set.tagline)}</p>
+          <div class="bs-stats">
+            ${statRow('DIST', set.stats.distance)}
+            ${statRow('SPIN', set.stats.spin)}
+            ${statRow('FORG', set.stats.forgiveness)}
+            ${statRow('CTRL', set.stats.control)}
+          </div>
+          ${btnHtml}
         </div>
-        <p class="hub-desc">${esc(set.tagline)}</p>
-        <div class="hub-stats">
-          ${statRow('DIST', set.stats.distance)}
-          ${statRow('SPIN', set.stats.spin)}
-          ${statRow('FORG', set.stats.forgiveness)}
-          ${statRow('CTRL', set.stats.control)}
-        </div>
-        ${btnHtml}
       </article>`;
     }).join('');
 
-    shopView.innerHTML = `<div class="hub-inner">
-      <div class="hub-head">
-        <h2>PRO SHOP · CLUB SETS (${CLUB_SETS.length})</h2>
-        <span class="hub-head-sub">BAG: ${esc(eq.name.toUpperCase())} (+${distBonusPct}% DIST · +${spinBonusPct}% SPIN)</span>
+    const dots = CLUB_SETS.map(
+      (set, idx) =>
+        `<button type="button" class="bs-dot ${idx === shopIndex ? 'is-active' : ''}" data-jump="${idx}" data-tier="${set.tier}" aria-label="Show ${esc(set.name)}"></button>`,
+    ).join('');
+
+    shopView.innerHTML = `<div class="bs-shop-shell">
+      <div class="bs-shop-head">
+        <div>
+          <h2>CLUB MARKETPLACE</h2>
+          <span class="hub-head-sub">SWIPE TO BROWSE ${CLUB_SETS.length} SETS · BAG: ${esc(eq.name.toUpperCase())} (+${distBonusPct}% DIST · +${spinBonusPct}% SPIN)</span>
+        </div>
+        <div class="bs-nav-btns">
+          <button type="button" class="bs-arrow" data-scroll="-1" aria-label="Previous club set">◀</button>
+          <button type="button" class="bs-arrow" data-scroll="1" aria-label="Next club set">▶</button>
+        </div>
       </div>
-      <div class="hub-grid">${cards}</div>
+
+      <div class="bs-carousel-wrap">
+        <div class="bs-track" data-ref="bsTrack">${cards}</div>
+      </div>
+
+      <div class="bs-dots" data-ref="bsDots">${dots}</div>
     </div>`;
+
+    const track = shopView.querySelector<HTMLElement>('[data-ref="bsTrack"]');
+    if (track) {
+      // Restore scroll position & enable smooth wheel + drag-to-scroll on desktop
+      if (shopIndex > 0) {
+        const targetCard = track.querySelector<HTMLElement>(`[data-sidx="${shopIndex}"]`);
+        if (targetCard) track.scrollLeft = targetCard.offsetLeft - Math.max(0, (track.clientWidth - targetCard.offsetWidth) / 2);
+      }
+
+      let isDragging = false;
+      let startX = 0;
+      let startScroll = 0;
+      track.addEventListener('pointerdown', (e) => {
+        if ((e.target as HTMLElement).closest('button')) return;
+        isDragging = true;
+        startX = e.clientX;
+        startScroll = track.scrollLeft;
+      });
+      track.addEventListener('pointermove', (e) => {
+        if (!isDragging) return;
+        track.scrollLeft = startScroll - (e.clientX - startX);
+      });
+      const stopDrag = () => {
+        isDragging = false;
+      };
+      track.addEventListener('pointerup', stopDrag);
+      track.addEventListener('pointercancel', stopDrag);
+      track.addEventListener('pointerleave', stopDrag);
+      track.addEventListener('wheel', (e) => {
+        if (Math.abs(e.deltaY) > Math.abs(e.deltaX)) {
+          e.preventDefault();
+          track.scrollLeft += e.deltaY;
+        }
+      }, { passive: false });
+
+      track.addEventListener('scroll', () => {
+        const center = track.scrollLeft + track.clientWidth / 2;
+        let bestIdx = 0;
+        let bestDist = Infinity;
+        track.querySelectorAll<HTMLElement>('.bs-card').forEach((c, i) => {
+          const d = Math.abs(c.offsetLeft + c.offsetWidth / 2 - center);
+          if (d < bestDist) {
+            bestDist = d;
+            bestIdx = i;
+          }
+        });
+        if (bestIdx !== shopIndex) {
+          shopIndex = bestIdx;
+          shopView.querySelectorAll<HTMLElement>('.bs-dot').forEach((d, i) => {
+            d.classList.toggle('is-active', i === bestIdx);
+          });
+        }
+      }, { passive: true });
+    }
   }
 
   function renderLocker(): void {
@@ -246,14 +383,40 @@ export function createHubUI(
     else if (activeTab === 'leaderboard') renderLeaderboard();
   }
 
+  function scrollToCard(idx: number): void {
+    const clamped = Math.max(0, Math.min(CLUB_SETS.length - 1, idx));
+    shopIndex = clamped;
+    const track = shopView.querySelector<HTMLElement>('[data-ref="bsTrack"]');
+    const card = track?.querySelector<HTMLElement>(`[data-sidx="${clamped}"]`);
+    if (track && card) {
+      const target = card.offsetLeft - Math.max(0, (track.clientWidth - card.offsetWidth) / 2);
+      track.scrollTo({ left: target, behavior: 'smooth' });
+    }
+    shopView.querySelectorAll<HTMLElement>('.bs-dot').forEach((d, i) => {
+      d.classList.toggle('is-active', i === clamped);
+    });
+  }
+
   function onClick(e: MouseEvent): void {
-    const el = (e.target as HTMLElement).closest<HTMLElement>('[data-tab],[data-club],[data-apparel],[data-lcat],[data-lbh]');
+    const el = (e.target as HTMLElement).closest<HTMLElement>(
+      '[data-tab],[data-club],[data-apparel],[data-lcat],[data-lbh],[data-scroll],[data-jump]',
+    );
     if (!el) return;
 
     if (el.dataset.tab) {
       activeTab = el.dataset.tab as HubTab;
       render();
       callbacks.onTabChange(activeTab);
+      return;
+    }
+
+    if (el.dataset.scroll) {
+      scrollToCard(shopIndex + Number(el.dataset.scroll));
+      return;
+    }
+
+    if (el.dataset.jump !== undefined) {
+      scrollToCard(Number(el.dataset.jump));
       return;
     }
 

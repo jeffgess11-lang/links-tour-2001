@@ -1,5 +1,6 @@
 import './ui/golfUI.css';
 import './ui/hubUI.css';
+import './ui/swipeSwing.css';
 import { GolfEngine } from './game/engine';
 
 const canvas = document.getElementById('scene') as HTMLCanvasElement;
