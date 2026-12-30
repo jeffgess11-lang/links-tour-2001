@@ -1048,21 +1048,39 @@ export interface FlagRig {
 export function createFlagRig(customFlag?: THREE.Group): FlagRig {
   const root = new THREE.Group();
 
-  // Recessed cup + crisp white liner ring sitting flush on green
+  // Crisp 3D cut cup + white liner collar (polygonOffset + slight lift so sloped green triangles NEVER bury it!)
   const cupOuter = new THREE.Mesh(
-    new THREE.RingGeometry(0.15, 0.185, 20),
-    new THREE.MeshBasicMaterial({ color: 0xf4f4ee, side: THREE.DoubleSide }),
+    new THREE.RingGeometry(0.19, 0.245, 24),
+    new THREE.MeshBasicMaterial({
+      color: 0xf7f7f0,
+      side: THREE.DoubleSide,
+      polygonOffset: true,
+      polygonOffsetFactor: -4,
+      polygonOffsetUnits: -4,
+    }),
   );
   cupOuter.rotation.x = -Math.PI / 2;
-  cupOuter.position.y = 0.015;
+  cupOuter.position.y = 0.055;
 
   const cupHole = new THREE.Mesh(
-    new THREE.CircleGeometry(0.155, 20),
-    new THREE.MeshBasicMaterial({ color: 0x090b09 }),
+    new THREE.CircleGeometry(0.195, 24),
+    new THREE.MeshBasicMaterial({
+      color: 0x070908,
+      polygonOffset: true,
+      polygonOffsetFactor: -6,
+      polygonOffsetUnits: -6,
+    }),
   );
   cupHole.rotation.x = -Math.PI / 2;
-  cupHole.position.y = 0.018;
-  root.add(cupOuter, cupHole);
+  cupHole.position.y = 0.062;
+
+  // Raised white inner liner sleeve so the hole reads cleanly from low putting camera angles too!
+  const cupLiner = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.20, 0.20, 0.06, 20, 1, true),
+    new THREE.MeshBasicMaterial({ color: 0xeeeee6, side: THREE.DoubleSide }),
+  );
+  cupLiner.position.y = 0.03;
+  root.add(cupOuter, cupHole, cupLiner);
 
   const poleGroup = new THREE.Group();
   root.add(poleGroup);

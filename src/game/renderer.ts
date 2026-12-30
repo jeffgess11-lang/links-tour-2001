@@ -1185,9 +1185,16 @@ export class GolfRenderer {
     // Apply CSM shadow cascades to all newly spawned landmarks (clubhouse, bridge, rocks, tee props, gallery)
     this.setupCsmForObject(this.holeGroup);
 
-    // Place flagstick & cup flush on the green
+    // Place flagstick & cup cleanly above the highest local green triangle so it is NEVER buried!
     const pinSurf = sampleCourse(hole, hole.pin.x, hole.pin.z);
-    this.flagRig.root.position.set(hole.pin.x, pinSurf.height, hole.pin.z);
+    const maxLocalH = Math.max(
+      pinSurf.height,
+      sampleCourse(hole, hole.pin.x + 1.2, hole.pin.z).height,
+      sampleCourse(hole, hole.pin.x - 1.2, hole.pin.z).height,
+      sampleCourse(hole, hole.pin.x, hole.pin.z + 1.2).height,
+      sampleCourse(hole, hole.pin.x, hole.pin.z - 1.2).height,
+    );
+    this.flagRig.root.position.set(hole.pin.x, Math.max(pinSurf.height, maxLocalH - 0.02), hole.pin.z);
 
     // --- 5. Iconic TW2001 Green Contour Slope Grid ---
     this.buildGreenContourGrid(hole);
@@ -1487,10 +1494,10 @@ export class GolfRenderer {
     this.globalTimeUniform.value = timeSec;
     this.gpuParticles.update(timeSec);
 
-    // 2. Update flagstick waving in wind (and auto-hide pole when putting within 6 yards!)
+    // 2. Update flagstick waving in wind (auto-pull pole only inside ~10 ft / 3.5 yd so target is always clear!)
     updateFlagWind(this.flagRig, state.windWorldRad, state.windMph, timeSec);
     const pinDist = dist2D(state.ballPos.x, state.ballPos.z, hole.pin.x, hole.pin.z);
-    this.flagRig.poleGroup.visible = !(state.ballLie === 'GREEN' && pinDist < 6.0);
+    this.flagRig.poleGroup.visible = !(state.ballLie === 'GREEN' && pinDist < 3.5);
 
     // 3. Update golfer model, Locker Room apparel, club finish & animation
     const showGolfer = state.screen === 'game' || state.showcaseMode;
