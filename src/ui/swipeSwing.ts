@@ -10,6 +10,7 @@ export type SwingControlMode = 'click' | 'swipe';
 
 export interface SwipeSwingCallbacks {
   onModeChange(mode: SwingControlMode): void;
+  onAimHold(dir: -1 | 0 | 1): void;
   onPullStart(): void;
   onPullUpdate(power: number): void;
   onSwipeRelease(power: number, accuracy: number): void;
@@ -43,6 +44,10 @@ export function createSwipeSwingUI(
     <button type="button" class="swp-mode-btn" data-ref="modeBtn" aria-label="Toggle swing control mode">
       <span data-ref="modeLabel">SWIPE</span>
     </button>
+    <div class="swp-aim-bar" data-ref="aimBar">
+      <button type="button" class="swp-aim-btn" data-ref="aimLeft" aria-label="Aim left">◀ AIM</button>
+      <button type="button" class="swp-aim-btn" data-ref="aimRight" aria-label="Aim right">AIM ▶</button>
+    </div>
     <div class="swp-pad" data-ref="pad" hidden>
       <svg class="swp-trail-svg" viewBox="0 0 120 180" data-ref="svg">
         <line class="swp-center-guide" x1="60" y1="12" x2="60" y2="168" />
@@ -59,6 +64,9 @@ export function createSwipeSwingUI(
 
   const modeBtn = root.querySelector<HTMLButtonElement>('[data-ref="modeBtn"]')!;
   const modeLabel = root.querySelector<HTMLElement>('[data-ref="modeLabel"]')!;
+  const aimBar = root.querySelector<HTMLElement>('[data-ref="aimBar"]')!;
+  const aimLeft = root.querySelector<HTMLButtonElement>('[data-ref="aimLeft"]')!;
+  const aimRight = root.querySelector<HTMLButtonElement>('[data-ref="aimRight"]')!;
   const pad = root.querySelector<HTMLElement>('[data-ref="pad"]')!;
   const targetLine = root.querySelector<SVGLineElement>('[data-ref="targetLine"]')!;
   const trail = root.querySelector<SVGPolylineElement>('[data-ref="trail"]')!;
@@ -72,6 +80,8 @@ export function createSwipeSwingUI(
     root.hidden = !visible;
     const isSwipe = mode === 'swipe';
     pad.hidden = !visible || !isSwipe;
+    aimBar.hidden = !visible;
+    aimBar.classList.toggle('is-disabled', !enabled);
     modeLabel.textContent = isSwipe ? 'MODE: SWIPE' : 'MODE: 3-CLICK';
     modeBtn.classList.toggle('is-swipe', isSwipe);
     pad.classList.toggle('is-disabled', !enabled);
@@ -207,6 +217,23 @@ export function createSwipeSwingUI(
       callbacks.onPullCancel();
     }
   }
+
+  const bindAimHold = (btn: HTMLButtonElement, dir: -1 | 1) => {
+    const start = (e: PointerEvent) => {
+      if (!enabled) return;
+      e.preventDefault();
+      e.stopPropagation();
+      btn.setPointerCapture(e.pointerId);
+      callbacks.onAimHold(dir);
+    };
+    const stop = () => callbacks.onAimHold(0);
+    btn.addEventListener('pointerdown', start);
+    btn.addEventListener('pointerup', stop);
+    btn.addEventListener('pointercancel', stop);
+    btn.addEventListener('lostpointercapture', stop);
+  };
+  bindAimHold(aimLeft, -1);
+  bindAimHold(aimRight, 1);
 
   modeBtn.addEventListener('click', () => {
     mode = mode === 'swipe' ? 'click' : 'swipe';

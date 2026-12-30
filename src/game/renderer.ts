@@ -286,6 +286,12 @@ export class GolfRenderer {
   private oak3DGeo: THREE.BufferGeometry;
   private rockGeo: THREE.BufferGeometry;
   private tuftGeo: THREE.BufferGeometry;
+  private specBodyGeo: THREE.BufferGeometry;
+  private specHeadGeo: THREE.BufferGeometry;
+  private spectatorBodies: THREE.InstancedMesh | null = null;
+  private spectatorHeads: THREE.InstancedMesh | null = null;
+  private spectatorBase: Array<{ x: number; y: number; z: number; yaw: number; scale: number; phase: number }> = [];
+  private cheerTimer = 0;
 
   // Dynamic hole container (disposed & rebuilt cleanly on hole transition)
   private holeGroup = new THREE.Group();
@@ -367,6 +373,13 @@ export class GolfRenderer {
     this.oak3DGeo = build3DOakGeometry();
     this.rockGeo = new THREE.DodecahedronGeometry(1, 0);
     this.tuftGeo = buildCrossedTreeGeometry(1.45, 1.15);
+    // Compact low-poly spectator torso+legs and head+cap geometries (2 draw calls for 100+ spectators!)
+    this.specBodyGeo = mergeColoredParts([
+      { geo: new THREE.CylinderGeometry(0.18, 0.16, 0.85, 6).translate(0, 0.425, 0), colorBot: 0x3b424c, colorTop: 0x4b5360, yMin: 0, yMax: 0.85 },
+      { geo: new THREE.CylinderGeometry(0.24, 0.20, 0.68, 7).translate(0, 1.16, 0), colorBot: 0xd8dce0, colorTop: 0xffffff, yMin: 0.82, yMax: 1.50 },
+    ]);
+    this.specHeadGeo = new THREE.SphereGeometry(0.16, 7, 6);
+    this.specHeadGeo.translate(0, 1.66, 0);
 
     this.scene = new THREE.Scene();
     this.fog = new THREE.FogExp2(0xc4dcf0, 0.0012);
@@ -1166,7 +1179,10 @@ export class GolfRenderer {
       this.holeGroup.add(bridge);
     }
 
-    // Apply CSM shadow cascades to all newly spawned landmarks (clubhouse, bridge, rocks, tee props)
+    // --- 4b. Tournament Gallery Spectators (Clustered around Tee Boxes + Fairway & Green!) ---
+    this.buildGallerySpectators(hole);
+
+    // Apply CSM shadow cascades to all newly spawned landmarks (clubhouse, bridge, rocks, tee props, gallery)
     this.setupCsmForObject(this.holeGroup);
 
     // Place flagstick & cup flush on the green
@@ -1261,6 +1277,118 @@ export class GolfRenderer {
     }
   }
 
+  private buildGallerySpectators(hole: HoleDef): void {
+    this.spectatorBodies = null;
+    this.spectatorHeads = null;
+    this.spectatorBase = [];
+
+    const specs: Array<{ x: number; y: number; z: number; yaw: number; scale: number; phase: number; color: number }> = [];
+    const palette = [
+      0xd62828, 0x1f5fd1, 0xe8b931, 0xf4f4f0, 0x2e9e44,
+      0x5ba6db, 0xe5766e, 0x141f3d, 0xf29f24, 0x8a4baf,
+    ];
+    let seed = (hole.index + 1) * 48271;
+    const rnd = () => {
+      seed = (seed * 16807) % 2147483647;
+      return (seed - 1) / 2147483646;
+    };
+
+    const tryAdd = (x: number, z: number, lookX: number, lookZ: number) => {
+      if (x < hole.bounds.minX + 10 || x > hole.bounds.maxX - 10 || z < hole.bounds.minZ + 10 || z > hole.bounds.maxZ - 10) return;
+      const s = sampleCourse(hole, x, z);
+      if (s.waterDepth > -0.25 || s.sandWeight > 0.15 || s.greenWeight > 0.08 || s.teeWeight > 0.15) return;
+      const yaw = Math.atan2(lookX - x, lookZ - z);
+      specs.push({
+        x,
+        y: s.height,
+        z,
+        yaw,
+        scale: 0.88 + rnd() * 0.24,
+        phase: rnd() * Math.PI * 2,
+        color: palette[Math.floor(rnd() * palette.length)],
+      });
+    };
+
+    const density = this.quality === 'potato' ? 0.45 : this.quality === 'standard' ? 0.8 : 1.0;
+
+    // 1) DENSE TEE BOX GALLERY (clustered left, right & behind tee box — classic PGA Tour!)
+    const teeCount = Math.round(44 * density);
+    for (let i = 0; i < teeCount; i++) {
+      const side = i % 2 === 0 ? -1 : 1;
+      const row = Math.floor(i / 14); // 2–3 rows deep
+      const lateral = side * (9.5 + row * 1.9 + rnd() * 2.2);
+      const along = 6.5 - (i % 14) * 1.55 + (rnd() - 0.5) * 1.1;
+      tryAdd(hole.tee.x + lateral, hole.tee.z + along, hole.tee.x, hole.tee.z - 8);
+    }
+
+    // 2) FAIRWAY GALLERY POCKETS up and down both sides of the hole
+    const fwCount = Math.round((hole.par === 3 ? 16 : 42) * density);
+    for (let i = 0; i < fwCount; i++) {
+      const frac = 0.16 + (i / Math.max(1, fwCount)) * 0.72;
+      const segs = hole.centerline.length - 1;
+      const f = frac * segs;
+      const idx = Math.min(segs - 1, Math.floor(f));
+      const a = hole.centerline[idx];
+      const b = hole.centerline[idx + 1];
+      const t = f - idx;
+      const cx = lerp(a.x, b.x, t);
+      const cz = lerp(a.z, b.z, t);
+      const dx = b.x - a.x;
+      const dz = b.z - a.z;
+      const len = Math.hypot(dx, dz) || 1;
+      const rx = -dz / len;
+      const rz = dx / len;
+      const side = i % 2 === 0 ? -1 : 1;
+      const distOut = hole.fairwayWidth + 5.5 + rnd() * 5.0;
+      tryAdd(cx + rx * side * distOut, cz + rz * side * distOut, cx, cz);
+    }
+
+    // 3) GREENSIDE GALLERY ringing the back & sides of the putting green
+    const greenCount = Math.round(28 * density);
+    for (let i = 0; i < greenCount; i++) {
+      const ang = -Math.PI * 0.15 + (i / Math.max(1, greenCount - 1)) * Math.PI * 1.3;
+      const gx = hole.pin.x + Math.cos(ang) * (hole.greenRadiusX + 6.5 + rnd() * 3.5);
+      const gz = hole.pin.z - Math.sin(ang) * (hole.greenRadiusZ + 6.5 + rnd() * 3.5);
+      tryAdd(gx, gz, hole.pin.x, hole.pin.z);
+    }
+
+    if (specs.length === 0) return;
+
+    const bodyMat =
+      this.quality === 'potato'
+        ? new THREE.MeshLambertMaterial({ vertexColors: true })
+        : new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.8 });
+    const headMat =
+      this.quality === 'potato'
+        ? new THREE.MeshLambertMaterial({ color: 0xe4b896 })
+        : new THREE.MeshStandardMaterial({ color: 0xe4b896, roughness: 0.72 });
+
+    const bodies = new THREE.InstancedMesh(this.specBodyGeo, bodyMat, specs.length);
+    const heads = new THREE.InstancedMesh(this.specHeadGeo, headMat, specs.length);
+    bodies.castShadow = this.quality !== 'potato';
+    bodies.receiveShadow = this.quality !== 'potato';
+
+    const col = new THREE.Color();
+    specs.forEach((sp, i) => {
+      this.dummyObj.position.set(sp.x, sp.y, sp.z);
+      this.dummyObj.rotation.set(0, sp.yaw, 0);
+      this.dummyObj.scale.setScalar(sp.scale);
+      this.dummyObj.updateMatrix();
+      bodies.setMatrixAt(i, this.dummyObj.matrix);
+      heads.setMatrixAt(i, this.dummyObj.matrix);
+      col.setHex(sp.color);
+      bodies.setColorAt(i, col);
+      this.spectatorBase.push({ x: sp.x, y: sp.y, z: sp.z, yaw: sp.yaw, scale: sp.scale, phase: sp.phase });
+    });
+    bodies.instanceMatrix.needsUpdate = true;
+    heads.instanceMatrix.needsUpdate = true;
+    if (bodies.instanceColor) bodies.instanceColor.needsUpdate = true;
+
+    this.spectatorBodies = bodies;
+    this.spectatorHeads = heads;
+    this.holeGroup.add(bodies, heads);
+  }
+
   private disposeHoleGroup(): void {
     while (this.holeGroup.children.length > 0) {
       const obj = this.holeGroup.children[0];
@@ -1272,7 +1400,9 @@ export class GolfRenderer {
           m.geometry !== this.pine3DGeo &&
           m.geometry !== this.oak3DGeo &&
           m.geometry !== this.rockGeo &&
-          m.geometry !== this.tuftGeo
+          m.geometry !== this.tuftGeo &&
+          m.geometry !== this.specBodyGeo &&
+          m.geometry !== this.specHeadGeo
         ) {
           m.geometry.dispose();
         }
@@ -1333,6 +1463,10 @@ export class GolfRenderer {
       const sc = 0.75 + intensity * 0.45;
       dm.scale.set(sc, 1, sc);
       dm.visible = true;
+    }
+
+    if (kind === 'celebrate') {
+      this.cheerTimer = 2.4;
     }
 
     this.gpuParticles.emit(kind, pos, this.lastTimeSec, count, intensity);
@@ -1464,8 +1598,24 @@ export class GolfRenderer {
       this.greenBeads.instanceMatrix.needsUpdate = true;
     }
 
-    // 8. Update Particles & Water Splash Ring
+    // 8. Update Particles, Water Splash Ring & Gallery Spectator Cheer Bounce
     this.updateParticles(dt);
+    if (this.cheerTimer > 0 && this.spectatorBodies && this.spectatorHeads) {
+      this.cheerTimer = Math.max(0, this.cheerTimer - dt);
+      const amp = this.cheerTimer > 0 ? Math.min(1, this.cheerTimer) * 0.28 : 0;
+      for (let i = 0; i < this.spectatorBase.length; i++) {
+        const sp = this.spectatorBase[i];
+        const hop = amp > 0 ? Math.abs(Math.sin(timeSec * 9.5 + sp.phase)) * amp : 0;
+        this.dummyObj.position.set(sp.x, sp.y + hop, sp.z);
+        this.dummyObj.rotation.set(0, sp.yaw, 0);
+        this.dummyObj.scale.setScalar(sp.scale);
+        this.dummyObj.updateMatrix();
+        this.spectatorBodies.setMatrixAt(i, this.dummyObj.matrix);
+        this.spectatorHeads.setMatrixAt(i, this.dummyObj.matrix);
+      }
+      this.spectatorBodies.instanceMatrix.needsUpdate = true;
+      this.spectatorHeads.instanceMatrix.needsUpdate = true;
+    }
 
     // 9. Update Camera (Menu Flyover / Broadcast Follow / Putting / Overhead)
     this.updateCamera(state, hole);
@@ -1717,6 +1867,8 @@ export class GolfRenderer {
     this.oak3DGeo.dispose();
     this.rockGeo.dispose();
     this.tuftGeo.dispose();
+    this.specBodyGeo.dispose();
+    this.specHeadGeo.dispose();
     this.pmremEnv?.dispose();
     this.renderer.dispose();
   }

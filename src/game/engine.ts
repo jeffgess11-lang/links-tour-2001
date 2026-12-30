@@ -63,6 +63,7 @@ export class GolfEngine {
   private swingControlMode: SwingControlMode =
     /Android|iPhone|iPad|Mobile/i.test(navigator.userAgent) ? 'swipe' : 'click';
   private swipeDragging = false;
+  private mobileAimDir: -1 | 0 | 1 = 0;
   private progression = new ProgressionStore();
   private renderer: GolfRenderer;
   private audio = new GolfAudio();
@@ -187,6 +188,9 @@ export class GolfEngine {
         this.swingControlMode = mode;
         this.swipeDragging = false;
         this.ui.showBanner(mode === 'swipe' ? 'SWIPE SWING: PULL ↓ FLICK ↑' : 'CLASSIC 3-CLICK SWING', 'info');
+      },
+      onAimHold: (dir) => {
+        this.mobileAimDir = dir;
       },
       onPullStart: () => {
         this.audio.unlock();
@@ -1028,21 +1032,23 @@ export class GolfEngine {
   private updateSimulation(dt: number): void {
     if (this.uiState.screen !== 'game') return;
 
-    // Keyboard A/D smooth aim rotation
+    // Keyboard A/D + Mobile Aim Left/Right hold smooth aim rotation
     if (this.canLocalAdjust()) {
       const fine = this.keysHeld.has('ShiftLeft') || this.keysHeld.has('ShiftRight') ? 0.35 : 1.0;
       const isPutt = this.uiState.lie === 'GREEN' || CLUB_SPECS[this.uiState.clubIndex].kind === 'putter';
       const rate = (isPutt ? 0.65 : 1.15) * fine;
-      if (this.keysHeld.has('KeyA')) {
+      if (this.keysHeld.has('KeyA') || this.mobileAimDir === -1) {
         this.aimYaw -= rate * dt;
         this.aimDirty = true;
         this.updateRelativeWind();
       }
-      if (this.keysHeld.has('KeyD')) {
+      if (this.keysHeld.has('KeyD') || this.mobileAimDir === 1) {
         this.aimYaw += rate * dt;
         this.aimDirty = true;
         this.updateRelativeWind();
       }
+    } else {
+      this.mobileAimDir = 0;
     }
 
     // Recompute live 3D aim preview arc whenever aim/club/spin changes

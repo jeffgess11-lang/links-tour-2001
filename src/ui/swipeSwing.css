@@ -40,6 +40,44 @@
   }
 }
 
+/* Touch-Friendly Mobile Aim Left / Aim Right Bar */
+.swp-aim-bar {
+  pointer-events: auto;
+  position: absolute;
+  left: calc(8px + env(safe-area-inset-left, 0px));
+  bottom: calc(132px + env(safe-area-inset-bottom, 0px));
+  display: flex;
+  gap: 6px;
+}
+.swp-aim-bar.is-disabled {
+  opacity: 0.4;
+  pointer-events: none;
+}
+.swp-aim-btn {
+  min-width: 68px;
+  min-height: 40px;
+  padding: 0 10px;
+  font-family: "Arial Black", Arial, sans-serif;
+  font-size: 11px;
+  letter-spacing: 0.06em;
+  color: #f7f7f2;
+  background: linear-gradient(180deg, rgba(16, 40, 31, 0.92), rgba(10, 26, 20, 0.92));
+  border: 1px solid #000;
+  border-top-color: rgba(255, 255, 255, 0.25);
+  border-radius: 3px;
+  touch-action: none;
+  cursor: pointer;
+}
+.swp-aim-btn:active {
+  color: #1a1200;
+  background: linear-gradient(180deg, #ffe27a, #e8b931);
+}
+@media (orientation: landscape) {
+  .swp-aim-bar {
+    bottom: calc(74px + env(safe-area-inset-bottom, 0px));
+  }
+}
+
 /* Hide classic circular SWING button while Swipe Pad is active & leave clean room in ALL orientations */
 .is-swipe-mode .gui-swing {
   visibility: hidden !important;
