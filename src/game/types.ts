@@ -104,7 +104,10 @@ export interface HoleDef {
   waters: WaterDef[];
   hills: HillDef[];
   bounds: { minX: number; maxX: number; minZ: number; maxZ: number };
-  theme: 'parkland' | 'coastal' | 'alpine' | 'desert_links';
+  theme: 'parkland' | 'coastal' | 'alpine' | 'desert_links' | 'masters';
+  courseId?: string;
+  islandGreen?: boolean;
+  hasCreekBridge?: boolean;
   trees: TreeInstanceDef[];
 }
 
@@ -143,10 +146,11 @@ export interface ShotPacket {
   spinY: number;
   windMph: number;
   windWorldRad: number;
-  /** Optional Pro Shop club set multipliers (defaults to 1.0 starter baseline). */
+  /** Optional Pro Shop club set + character attribute multipliers (defaults to 1.0 starter baseline). */
   distanceMult?: number;
   spinMult?: number;
   forgivenessMult?: number;
+  puttingBonus?: number;
 }
 
 export interface PlayerHoleState {

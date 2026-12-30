@@ -139,8 +139,9 @@ export function createBallFromShot(packet: ShotPacket): BallState {
   if (club.kind === 'putter') {
     const puttDist = club.maxYards * rawPower * (packet.lie === 'GREEN' ? 1.0 : 0.55);
     const speed = Math.sqrt(2 * GREEN_ROLL_DECEL * Math.max(0.15, puttDist));
-    // Slight push/pull from off-center accuracy
-    const yawErr = acc * 0.48;
+    // Slight push/pull from off-center accuracy (tightened by Character Putting attribute!)
+    const puttTighten = 1 - clamp(packet.puttingBonus ?? 0, 0, 1) * 0.55;
+    const yawErr = acc * 0.48 * puttTighten;
     const yaw = packet.aimYaw + yawErr;
     const dx = Math.sin(yaw);
     const dz = -Math.cos(yaw);

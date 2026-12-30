@@ -338,6 +338,17 @@ export const APPAREL_ITEMS: ApparelItemDef[] = [
     style: 'stripe',
     tagline: 'The unmistakable final-round championship red.',
   },
+  {
+    id: 'shirt_masters_jacket',
+    category: 'shirt',
+    brand: 'THE MASTERS',
+    name: 'Champion Green Jacket',
+    price: 9999,
+    color: '#115e32',
+    accentColor: '#e8b931',
+    style: 'crest',
+    tagline: 'Awarded FREE for winning The Masters at Magnolia National!',
+  },
 
   // --- PANTS ---
   {
@@ -749,6 +760,31 @@ export class ProgressionStore {
     this.data.equippedApparel[item.category] = id;
     this.save();
     return { ok: true, bought: true, message: `BOUGHT ${item.brand} ${item.name}!`.toUpperCase() };
+  }
+
+  addCoins(amount: number): void {
+    if (amount <= 0) return;
+    this.data.coins += Math.round(amount);
+    this.data.stats.totalCoinsEarned += Math.round(amount);
+    this.save();
+  }
+
+  spendCoins(amount: number): boolean {
+    if (amount <= 0) return true;
+    if (this.data.coins < amount) return false;
+    this.data.coins -= Math.round(amount);
+    this.save();
+    return true;
+  }
+
+  unlockAndEquipApparel(id: string): void {
+    const item = APPAREL_ITEMS.find((a) => a.id === id);
+    if (!item) return;
+    if (!this.data.ownedApparel.includes(id)) {
+      this.data.ownedApparel.push(id);
+    }
+    this.data.equippedApparel[item.category] = id;
+    this.save();
   }
 
   /** Secret Pro Shop code redemption (e.g. "smish" unlocks the 15/10 Admin Set!). */

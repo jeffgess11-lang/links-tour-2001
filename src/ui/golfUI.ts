@@ -57,6 +57,13 @@ export interface GolfPlayer {
   connected?: boolean;
 }
 
+export interface CourseOption {
+  id: string;
+  name: string;
+  location: string;
+  difficulty: number;
+}
+
 export interface GolfUIState {
   screen: ScreenId;
   /** 1-based current hole. */
@@ -111,6 +118,12 @@ export interface GolfUIState {
   isHost?: boolean;
   /** Online: if set, shows "WAITING FOR <name>…" and blocks swing input. */
   waitingFor?: string | null;
+  /** Available courses for the Tee Off course picker. */
+  courses?: CourseOption[];
+  /** Currently selected course id. */
+  courseId?: string;
+  /** Optional tournament/course badge displayed on the in-game HUD top-left. */
+  tournamentLabel?: string | null;
 }
 
 export interface PlayerSetup {
@@ -121,6 +134,7 @@ export interface PlayerSetup {
 export interface StartGameConfig {
   mode: GameMode;
   holeCount: HoleCount;
+  courseId?: string;
   players: PlayerSetup[];
   units: Units;
   quality: Quality;
@@ -312,6 +326,10 @@ const TEMPLATE = /* html */ `
         <div class="gui-seg">${seg('count', [['2', '2'], ['3', '3'], ['4', '4']])}</div>
       </div>
       <div class="gui-prows" data-ref="playerRows"></div>
+      <div class="gui-field" data-ref="courseField" hidden>
+        <span class="gui-label">COURSE</span>
+        <select class="gui-select" data-ref="courseSelect" data-act="course" aria-label="Course"></select>
+      </div>
       <div class="gui-field">
         <span class="gui-label">HOLES</span>
         <div class="gui-seg">${seg('holes', [['3', '3'], ['9', '9'], ['18', '18']])}</div>
@@ -338,6 +356,7 @@ const TEMPLATE = /* html */ `
 
 <section class="gui-hud" data-ref="hud" hidden>
   <div class="gui-tl gui-panel">
+    <div class="gui-info-event" data-ref="eventRow" hidden></div>
     <div class="gui-info-top">
       <span>HOLE <b data-ref="hole">1</b></span><span>PAR <b data-ref="par">4</b></span><span>SHOT <b data-ref="shot">1</b></span>
     </div>
@@ -478,6 +497,7 @@ export function createGolfUI(
   const r: Record<string, HTMLElement> = {};
   root.querySelectorAll<HTMLElement>('[data-ref]').forEach((el) => (r[el.dataset.ref!] = el));
   const joinInput = r.joinInput as HTMLInputElement;
+  const courseSelect = r.courseSelect as HTMLSelectElement;
   const qualityBtns = Array.from(root.querySelectorAll<HTMLElement>('[data-act="quality"]'));
   const unitBtns = Array.from(root.querySelectorAll<HTMLElement>('[data-act="units"]'));
   const muteBtns = Array.from(root.querySelectorAll<HTMLElement>('[data-act="mute"]'));
@@ -515,6 +535,7 @@ export function createGolfUI(
     mode: null as MenuMode,
     count: 2,
     holes: 9 as HoleCount,
+    courseId: s.courseId ?? 'links_classic',
     setups: [0, 1, 2, 3].map((i) => ({ name: `Player ${i + 1}`, color: SHIRT_COLORS[i] })) as PlayerSetup[],
   };
   const timers = new Set<number>();
@@ -550,6 +571,20 @@ export function createGolfUI(
     }
   }
 
+  function renderCourseSelect() {
+    const list = s.courses ?? [];
+    show(r.courseField, list.length > 0 && menu.mode !== 'online');
+    if (list.length === 0) return;
+    const key = list.map((c) => c.id).join(',');
+    if (changed('courseOpts', key)) {
+      courseSelect.innerHTML = list
+        .map((c) => `<option value="${esc(c.id)}">${esc(c.name)} (${esc(c.location)})</option>`)
+        .join('');
+    }
+    if (!list.some((c) => c.id === menu.courseId)) menu.courseId = list[0].id;
+    if (courseSelect.value !== menu.courseId) courseSelect.value = menu.courseId;
+  }
+
   function renderMenuMode() {
     modeBtns.forEach((b) => attr(b, 'aria-current', String(b.dataset.v === menu.mode)));
     show(r.drawer, menu.mode !== null);
@@ -557,6 +592,7 @@ export function createGolfUI(
     show(r.countField, menu.mode === 'local');
     show(r.onlineBox, menu.mode === 'online');
     show(r.startBtn, menu.mode !== 'online');
+    renderCourseSelect();
     countBtns.forEach((b) => attr(b, 'aria-pressed', String(Number(b.dataset.v) === menu.count)));
     holeBtns.forEach((b) => attr(b, 'aria-pressed', String(Number(b.dataset.v) === menu.holes)));
     text(r.startBtn, menu.mode === 'local' ? `TEE OFF · ${menu.count} PLAYERS` : 'TEE OFF');
@@ -566,6 +602,7 @@ export function createGolfUI(
   const buildConfig = (mode: GameMode): StartGameConfig => ({
     mode,
     holeCount: menu.holes,
+    courseId: menu.courseId,
     players: menu.setups.slice(0, menuPlayerCount()).map((p, i) => ({
       name: p.name.trim() || `Player ${i + 1}`,
       color: p.color,
@@ -788,9 +825,11 @@ export function createGolfUI(
   }
 
   function onInput(e: Event) {
-    const el = e.target as HTMLInputElement;
+    const el = e.target as HTMLInputElement | HTMLSelectElement;
     if (el.dataset.act === 'name') {
       menu.setups[Number(el.dataset.i)].name = el.value;
+    } else if (el.dataset.act === 'course') {
+      menu.courseId = el.value;
     } else if (el.dataset.act === 'code') {
       const clean = el.value.toUpperCase().replace(/[^A-Z]/g, '').slice(0, 4);
       if (clean !== el.value) el.value = clean;
@@ -877,6 +916,7 @@ export function createGolfUI(
 
   root.addEventListener('click', onClick);
   root.addEventListener('input', onInput);
+  root.addEventListener('change', onInput);
   r.swingBtn.addEventListener('pointerdown', onSwingDown);
   r.swingBtn.addEventListener('click', onSwingClick);
   r.spinBall.addEventListener('pointerdown', onSpinDown);
@@ -912,11 +952,14 @@ export function createGolfUI(
   function renderMenu() {
     text(r.titleMain, s.title ?? 'LINKS TOUR');
     text(r.titleSub, s.subtitle ?? '2001');
+    if (menu.mode) renderCourseSelect();
   }
 
   function renderHud() {
     const p = s.players[s.activePlayerIndex];
     const pars = parsFor();
+    show(r.eventRow, !!s.tournamentLabel);
+    if (s.tournamentLabel) text(r.eventRow, s.tournamentLabel);
     text(r.hole, s.hole);
     text(r.par, s.par);
     text(r.shot, s.shot ?? 1);
@@ -1174,6 +1217,7 @@ export function createGolfUI(
       timers.clear();
       root.removeEventListener('click', onClick);
       root.removeEventListener('input', onInput);
+      root.removeEventListener('change', onInput);
       window.removeEventListener('keydown', onKey);
       root.remove();
     },

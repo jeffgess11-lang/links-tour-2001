@@ -24,7 +24,8 @@ import {
   type SwipeSwingController,
 } from '../ui/swipeSwing';
 import { GolfAudio } from './audio';
-import { COURSE_PARS, getCourse, sampleCourse } from './courses';
+import { CareerStore, type CareerEventDef } from './career';
+import { COURSES, COURSE_PARS, getCourseById, getCourseMeta, getCoursePars, sampleCourse } from './courses';
 import { GolfNetwork, type RoomStatePayload, type RoundStartPayload } from './network';
 import {
   PHYSICS_DT,
@@ -65,10 +66,13 @@ export class GolfEngine {
   private swipeDragging = false;
   private mobileAimDir: -1 | 0 | 1 = 0;
   private progression = new ProgressionStore();
+  private career = new CareerStore();
   private renderer: GolfRenderer;
   private audio = new GolfAudio();
   private network: GolfNetwork;
-  private course: HoleDef[] = getCourse();
+  private currentCourseId = 'links_classic';
+  private course: HoleDef[] = getCourseById('links_classic');
+  private activeCareerEvent: CareerEventDef | null = null;
 
   private uiState: GolfUIState;
   private currentHole: HoleDef;
@@ -121,6 +125,9 @@ export class GolfEngine {
       clubs: this.getScaledClubs(),
       pars: COURSE_PARS.slice(0, 9),
       holeCount: 9,
+      courseId: this.currentCourseId,
+      courses: COURSES.map((c) => ({ id: c.id, name: c.name, location: c.location, difficulty: c.difficulty })),
+      tournamentLabel: null,
     };
 
     this.renderer = new GolfRenderer(canvas, initialQuality);
@@ -168,20 +175,21 @@ export class GolfEngine {
       this.uiState,
     );
 
-    this.hub = createHubUI(uiContainer, this.progression, {
+    this.hub = createHubUI(uiContainer, this.progression, this.career, {
       onTabChange: (tab) => {
         this.hubTab = tab;
-        if (tab === 'locker') {
+        if (tab === 'locker' || tab === 'creator') {
           this.renderer.snapCamera();
         }
       },
+      onStartCareerEvent: (event) => this.startCareerEvent(event),
       onNotify: (msg, variant) => {
         this.ui.showBanner(msg, variant ?? 'info');
       },
     });
-    this.progression.subscribe(() => {
-      this.patchUI({ clubs: this.getScaledClubs() });
-    });
+    const refreshClubs = () => this.patchUI({ clubs: this.getScaledClubs() });
+    this.progression.subscribe(refreshClubs);
+    this.career.subscribe(refreshClubs);
 
     this.swipeUI = createSwipeSwingUI(uiContainer, this.swingControlMode, {
       onModeChange: (mode) => {
@@ -335,12 +343,30 @@ export class GolfEngine {
   /* UI State Helpers                                                   */
   /* ------------------------------------------------------------------ */
 
+  private getCombinedBonuses() {
+    const club = getClubSetBonuses(this.progression.getEquippedClubSet());
+    const attr = this.career.getAttributeBonuses();
+    return {
+      distanceMult: club.distanceMult * attr.distanceMult,
+      spinMult: club.spinMult * attr.spinMult,
+      forgivenessMult: Math.max(0.2, club.forgivenessMult * attr.forgivenessMult),
+      meterSpeedMult: Math.max(0.55, club.meterSpeedMult * attr.meterSpeedMult),
+      puttingBonus: attr.puttingBonus,
+    };
+  }
+
   private getScaledClubs() {
-    const bon = getClubSetBonuses(this.progression.getEquippedClubSet());
+    const bon = this.getCombinedBonuses();
     return CLUB_SPECS.map((c) => ({
       id: c.id,
       maxYards: c.kind === 'putter' ? c.maxYards : Math.round(c.maxYards * bon.distanceMult),
     }));
+  }
+
+  private loadCourse(courseId: string): void {
+    const meta = getCourseMeta(courseId);
+    this.currentCourseId = meta.id;
+    this.course = getCourseById(meta.id);
   }
 
   private patchUI(patch: Partial<GolfUIState>): void {
@@ -377,8 +403,38 @@ export class GolfEngine {
   /* Round & Online Lobby Lifecycle                                     */
   /* ------------------------------------------------------------------ */
 
+  private startCareerEvent(event: CareerEventDef): void {
+    this.audio.unlock();
+    this.network.disconnect();
+    this.activeCareerEvent = event;
+    const cs = this.career.getState();
+    const holeCount: HoleCount = cs.roundLength;
+    const shirtColor = this.progression.getEquippedAppearance().shirt.color;
+    const players: GolfPlayer[] = [
+      {
+        id: 'career_user',
+        name: cs.profile.name.trim() || 'Rookie Pro',
+        color: shirtColor,
+        strokes: Array<number | null>(holeCount).fill(null),
+        isLocal: true,
+      },
+    ];
+    this.loadCourse(event.courseId);
+    const courseMeta = getCourseMeta(event.courseId);
+    this.beginRound(
+      'quick',
+      holeCount,
+      players,
+      Math.floor(Math.random() * 1000000) + 1,
+      null,
+      false,
+      `${event.name} · ${courseMeta.name}`,
+    );
+  }
+
   private handleStartGame(cfg: StartGameConfig): void {
     this.audio.unlock();
+    this.activeCareerEvent = null;
     if (cfg.mode === 'online' && this.uiState.screen === 'lobby') {
       // Host starts round for everyone in the online room
       this.network.startRound();
@@ -386,6 +442,9 @@ export class GolfEngine {
     }
 
     this.network.disconnect();
+    const courseId = cfg.courseId ?? this.currentCourseId;
+    this.loadCourse(courseId);
+    const courseMeta = getCourseMeta(courseId);
     const holeCount: HoleCount = cfg.holeCount;
     const players: GolfPlayer[] = cfg.players.map((p: PlayerSetup, i: number) => ({
       id: `local_${i}`,
@@ -395,7 +454,15 @@ export class GolfEngine {
       isLocal: true,
     }));
 
-    this.beginRound(cfg.mode, holeCount, players, Math.floor(Math.random() * 1000000) + 1, null, false);
+    this.beginRound(
+      cfg.mode,
+      holeCount,
+      players,
+      Math.floor(Math.random() * 1000000) + 1,
+      null,
+      false,
+      courseMeta.name,
+    );
   }
 
   private handleRoomState(room: RoomStatePayload, localId: string): void {
@@ -444,7 +511,9 @@ export class GolfEngine {
       connected: true,
     }));
     const isHost = players.some((p) => p.isLocal && p.isHost);
-    this.beginRound('online', payload.holeCount, players, payload.seed, payload.code, isHost);
+    this.activeCareerEvent = null;
+    this.loadCourse('links_classic');
+    this.beginRound('online', payload.holeCount, players, payload.seed, payload.code, isHost, 'ONLINE MATCH');
   }
 
   private beginRound(
@@ -454,21 +523,26 @@ export class GolfEngine {
     seed: number,
     roomCode: string | null,
     isHost: boolean,
+    tournamentLabel: string | null = null,
   ): void {
     this.paused = false;
     this.roundSeed = seed;
     this.honorsOrder = players.map((_, i) => i);
     this.hub.setVisible(false);
 
+    const coursePars = getCoursePars(this.currentCourseId);
+
     this.patchUI({
       screen: 'game',
       mode,
       holeCount,
       clubs: this.getScaledClubs(),
-      pars: COURSE_PARS.slice(0, holeCount),
+      pars: coursePars.slice(0, holeCount),
       players,
       roomCode,
       isHost,
+      courseId: this.currentCourseId,
+      tournamentLabel,
       cameraMode: 'follow',
       waitingFor: null,
     });
@@ -507,6 +581,8 @@ export class GolfEngine {
   }
 
   private quitToMenu(): void {
+    const wasCareer = this.activeCareerEvent !== null;
+    this.activeCareerEvent = null;
     this.paused = false;
     this.activeBall = null;
     this.pendingShot = null;
@@ -518,9 +594,13 @@ export class GolfEngine {
       screen: 'menu',
       roomCode: null,
       waitingFor: null,
+      tournamentLabel: null,
       swingPhase: 'idle',
       cameraMode: 'follow',
     });
+    if (wasCareer) {
+      this.hub.setTab('career');
+    }
   }
 
   /* ------------------------------------------------------------------ */
@@ -533,9 +613,10 @@ export class GolfEngine {
     this.overheadPan = { x: 0, z: 0 };
     this.longestShotThisHole = 0;
 
-    // Deterministic per-hole wind seeded by roundSeed + holeIndex
+    // Deterministic per-hole wind seeded by roundSeed + holeIndex, scaled to course windRange!
     const rng = createRng(this.roundSeed + holeIndex * 9973);
-    this.windMph = Math.round(2 + rng() * 14);
+    const [minW, maxW] = getCourseMeta(this.currentCourseId).windRange;
+    this.windMph = Math.round(minW + rng() * (maxW - minW));
     this.windWorldRad = rng() * Math.PI * 2;
 
     const teeSurf = sampleCourse(this.currentHole, this.currentHole.tee.x, this.currentHole.tee.z);
@@ -575,7 +656,7 @@ export class GolfEngine {
   private pickAutoClub(distYards: number, lie: Lie): number {
     const ptIdx = CLUB_SPECS.length - 1;
     if (lie === 'GREEN') return ptIdx;
-    const bon = getClubSetBonuses(this.progression.getEquippedClubSet());
+    const bon = this.getCombinedBonuses();
     const lieFactor = lie === 'ROUGH' ? 0.82 : lie === 'SAND' ? 0.84 : 1.0;
     for (let i = ptIdx - 1; i >= 0; i--) {
       if (CLUB_SPECS[i].maxYards * bon.distanceMult * lieFactor >= distYards * 1.02) {
@@ -590,7 +671,7 @@ export class GolfEngine {
     if (club.kind === 'putter') {
       return clamp(distYards / club.maxYards, 0.05, 1.0);
     }
-    const bon = getClubSetBonuses(this.progression.getEquippedClubSet());
+    const bon = this.getCombinedBonuses();
     const lieFactor = lie === 'ROUGH' ? 0.82 : lie === 'SAND' ? (club.id === 'SW' ? 0.88 : 0.7) : 1.0;
     return clamp(distYards / (club.maxYards * bon.distanceMult * lieFactor), 0.1, 1.0);
   }
@@ -727,7 +808,7 @@ export class GolfEngine {
     const hs = this.getActiveHoleState();
     if (!p || !hs) return;
 
-    const bon = getClubSetBonuses(this.progression.getEquippedClubSet());
+    const bon = this.getCombinedBonuses();
     const packet: ShotPacket = {
       playerId: p.id,
       holeIndex: this.currentHole.index,
@@ -745,6 +826,7 @@ export class GolfEngine {
       distanceMult: bon.distanceMult,
       spinMult: bon.spinMult,
       forgivenessMult: bon.forgivenessMult,
+      puttingBonus: bon.puttingBonus,
     };
 
     if (this.uiState.mode === 'online') {
@@ -995,14 +1077,29 @@ export class GolfEngine {
     } else {
       // Round complete! Record local player's round to the persistent Tour Leaderboard & pay bonus coins!
       const localPlayer = this.uiState.players.find((pl) => pl.isLocal) ?? this.uiState.players[0];
-      if (localPlayer) {
-        const pars = this.uiState.pars ?? COURSE_PARS.slice(0, holeCount);
-        const totalPar = pars.reduce((a, b) => a + b, 0);
-        const totalStrokes = localPlayer.strokes.reduce<number>((a, b) => a + (b ?? 0), 0);
-        if (totalStrokes > 0) {
-          const bonus = this.progression.recordRoundCompleted(localPlayer.name, holeCount, totalStrokes, totalPar);
-          this.ui.showBanner(`ROUND BONUS · +${bonus} COINS`, 'good');
+      const pars = this.uiState.pars ?? getCoursePars(this.currentCourseId).slice(0, holeCount);
+      const totalPar = pars.reduce((a, b) => a + b, 0);
+      const totalStrokes = localPlayer ? localPlayer.strokes.reduce<number>((a, b) => a + (b ?? 0), 0) : 0;
+
+      if (this.activeCareerEvent && localPlayer && totalStrokes > 0) {
+        const ev = this.activeCareerEvent;
+        this.activeCareerEvent = null;
+        const outcome = this.career.recordTournamentFinish(ev, holeCount, totalStrokes, totalPar);
+        this.progression.addCoins(outcome.result.coinsEarned);
+        this.progression.recordRoundCompleted(localPlayer.name, holeCount, totalStrokes, totalPar);
+        if (outcome.wonMastersNow) {
+          this.progression.unlockAndEquipApparel('shirt_masters_jacket');
         }
+        this.audio.playCrowdCheer('eagle');
+        this.activeBall = null;
+        this.patchUI({ screen: 'menu', waitingFor: null, tournamentLabel: null, swingPhase: 'idle' });
+        this.hub.showTournamentSummary(outcome);
+        return;
+      }
+
+      if (localPlayer && totalStrokes > 0) {
+        const bonus = this.progression.recordRoundCompleted(localPlayer.name, holeCount, totalStrokes, totalPar);
+        this.ui.showBanner(`ROUND BONUS · +${bonus} COINS`, 'good');
       }
       this.audio.playCrowdCheer('eagle');
       this.patchUI({ screen: 'results', waitingFor: null });
@@ -1053,7 +1150,7 @@ export class GolfEngine {
 
     // Recompute live 3D aim preview arc whenever aim/club/spin changes
     const hs = this.getActiveHoleState();
-    const bon = getClubSetBonuses(this.progression.getEquippedClubSet());
+    const bon = this.getCombinedBonuses();
     if (this.aimDirty && hs && (this.uiState.swingPhase === 'idle' || this.uiState.swingPhase === 'putting' || this.uiState.swingPhase === 'power')) {
       this.aimDirty = false;
       this.aimPreview = computeAimPreview(
@@ -1169,9 +1266,12 @@ export class GolfEngine {
 
     const screenBase =
       this.uiState.screen === 'paused' || this.uiState.screen === 'scorecard' ? 'game' : this.uiState.screen;
-    const appearance = this.progression.getEquippedAppearance();
+    const appearance = {
+      ...this.progression.getEquippedAppearance(),
+      character: this.career.getState().profile,
+    };
     const isMulti = this.uiState.players.length > 1;
-    const showcaseMode = screenBase === 'menu' && this.hubTab === 'locker';
+    const showcaseMode = screenBase === 'menu' && (this.hubTab === 'locker' || this.hubTab === 'creator');
 
     this.renderer.renderFrame({
       timeSec: this.elapsedSec,

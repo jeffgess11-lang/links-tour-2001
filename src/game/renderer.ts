@@ -794,7 +794,11 @@ export class GolfRenderer {
     if (snapCam) this.camSnapped = false;
 
     // Theme lighting & subtle distant horizon haze (crystal-clear playable hole!)
-    if (hole.theme === 'coastal') {
+    if (hole.theme === 'masters') {
+      this.fog.color.setHex(0xcbe2f6);
+      this.fog.density = 0.00036;
+      this.sunLight.color.setHex(0xfff4d6);
+    } else if (hole.theme === 'coastal') {
       this.fog.color.setHex(0xb8d9f4);
       this.fog.density = 0.00042;
       this.sunLight.color.setHex(0xfff0d2);
@@ -833,15 +837,16 @@ export class GolfRenderer {
     const surfWeights = new Float32Array(pos.count * 4);
 
     // Classic Tiger Woods PGA Tour 2001 vibrant championship turf palette
-    const cRoughA = new THREE.Color(hole.theme === 'desert_links' ? 0x5c7338 : 0x2b6324);
-    const cRoughB = new THREE.Color(hole.theme === 'desert_links' ? 0x455a28 : 0x1e4c1a);
-    const cFairwayLight = new THREE.Color(0x5ec24e);
-    const cFairwayDark = new THREE.Color(0x469c39);
-    const cTee = new THREE.Color(0x63c954);
-    const cGreenLight = new THREE.Color(0x7ae05e);
-    const cGreenDark = new THREE.Color(0x61c248);
-    const cSand = new THREE.Color(0xebd8a2);
-    const cSandDeep = new THREE.Color(0xbca468);
+    const isMasters = hole.theme === 'masters';
+    const cRoughA = new THREE.Color(hole.theme === 'desert_links' ? 0x5c7338 : isMasters ? 0x1e5c24 : 0x2b6324);
+    const cRoughB = new THREE.Color(hole.theme === 'desert_links' ? 0x455a28 : isMasters ? 0x15461b : 0x1e4c1a);
+    const cFairwayLight = new THREE.Color(isMasters ? 0x54cc4c : 0x5ec24e);
+    const cFairwayDark = new THREE.Color(isMasters ? 0x3ba638 : 0x469c39);
+    const cTee = new THREE.Color(isMasters ? 0x5cd454 : 0x63c954);
+    const cGreenLight = new THREE.Color(isMasters ? 0x6ee65e : 0x7ae05e);
+    const cGreenDark = new THREE.Color(isMasters ? 0x52c746 : 0x61c248);
+    const cSand = new THREE.Color(isMasters ? 0xf8f5eb : 0xebd8a2);
+    const cSandDeep = new THREE.Color(isMasters ? 0xdad5c7 : 0xbca468);
     const cMud = new THREE.Color(0x4b422d);
     const col = new THREE.Color();
 
@@ -1172,11 +1177,71 @@ export class GolfRenderer {
       this.holeGroup.add(ch);
     }
 
-    // Iconic arched wooden footbridge leading out to Hole 6 Island Green!
-    if (hole.index === 5) {
+    // Iconic arched wooden footbridge leading out to Island Greens (Links #6, Sawgrass #17)!
+    if (hole.islandGreen || (hole.index === 5 && (!hole.courseId || hole.courseId === 'links_classic'))) {
       const bridgeY = hole.greenElevation - 0.15;
       const bridge = buildIslandBridge(hole.pin.x + 16, hole.pin.z, bridgeY, hole.pin.x + 48, hole.pin.z + 4, bridgeY + 0.35);
       this.holeGroup.add(bridge);
+    }
+
+    // Iconic creek footbridge on Magnolia National Amen Corner & Highlands Burn holes!
+    if (hole.hasCreekBridge && hole.waters.length > 0) {
+      const creek = hole.waters[0];
+      const by = creek.level + 0.35;
+      const bridge = buildIslandBridge(creek.x - 2, creek.z + creek.rz + 2, by, creek.x + 2, creek.z - creek.rz - 2, by);
+      this.holeGroup.add(bridge);
+    }
+
+    // Signature Blooming Azalea Bushes on Magnolia National (The Masters)! (1 draw call!)
+    if (hole.theme === 'masters') {
+      const azaleaSpecs: Array<{ x: number; y: number; z: number; sc: number; color: number }> = [];
+      const azColors = [0xff4f9a, 0xff77b7, 0xe82575, 0xfff3f8, 0xff9ec9];
+      const tryAzalea = (x: number, z: number, idx: number) => {
+        const s = sampleCourse(hole, x, z);
+        if (s.greenWeight > 0.05 || s.teeWeight > 0.08 || s.sandWeight > 0.12 || s.waterDepth > -0.1) return;
+        azaleaSpecs.push({ x, y: s.height + 0.35, z, sc: 0.75 + ((idx * 31) % 10) * 0.08, color: azColors[idx % azColors.length] });
+      };
+      // Frame behind & beside the putting green
+      for (let i = 0; i < 24; i++) {
+        const ang = -Math.PI * 0.25 + (i / 23) * Math.PI * 1.5;
+        const r = 1.28 + ((i * 17) % 10) * 0.05;
+        tryAzalea(hole.pin.x + Math.cos(ang) * hole.greenRadiusX * r, hole.pin.z - Math.sin(ang) * hole.greenRadiusZ * r, i);
+      }
+      // Frame near tee box
+      for (let i = 0; i < 10; i++) {
+        const side = i % 2 === 0 ? -1 : 1;
+        tryAzalea(hole.tee.x + side * (8.5 + (i % 4) * 2.2), hole.tee.z + 3 - i * 1.3, i + 24);
+      }
+      // Frame creek shorelines
+      for (const w of hole.waters) {
+        for (let i = 0; i < 12; i++) {
+          const ang = (i / 12) * Math.PI * 2;
+          tryAzalea(w.x + Math.cos(ang) * (w.rx * 1.06), w.z + Math.sin(ang) * (w.rz * 1.18), i + 40);
+        }
+      }
+      if (azaleaSpecs.length > 0) {
+        const azGeo = new THREE.IcosahedronGeometry(0.95, 1);
+        const azMat =
+          this.quality === 'potato'
+            ? new THREE.MeshLambertMaterial({ color: 0xffffff })
+            : new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.78 });
+        const azInst = new THREE.InstancedMesh(azGeo, azMat, azaleaSpecs.length);
+        azInst.castShadow = this.quality !== 'potato';
+        azInst.receiveShadow = this.quality !== 'potato';
+        const c = new THREE.Color();
+        azaleaSpecs.forEach((a, i) => {
+          this.dummyObj.position.set(a.x, a.y, a.z);
+          this.dummyObj.rotation.set(0, i * 0.8, 0);
+          this.dummyObj.scale.set(a.sc * 1.25, a.sc * 0.78, a.sc * 1.15);
+          this.dummyObj.updateMatrix();
+          azInst.setMatrixAt(i, this.dummyObj.matrix);
+          c.setHex(a.color);
+          azInst.setColorAt(i, c);
+        });
+        azInst.instanceMatrix.needsUpdate = true;
+        if (azInst.instanceColor) azInst.instanceColor.needsUpdate = true;
+        this.holeGroup.add(azInst);
+      }
     }
 
     // --- 4b. Tournament Gallery Spectators (Clustered around Tee Boxes + Fairway & Green!) ---
@@ -1523,8 +1588,9 @@ export class GolfRenderer {
       );
       // Place contact blob shadow directly under golfer's stance
       const yawForShadow = state.showcaseMode ? -this.golferRig.root.rotation.y : state.aimYaw;
-      const gx = state.golferPos.x - Math.cos(yawForShadow) * 0.78;
-      const gz = state.golferPos.z - Math.sin(yawForShadow) * 0.78;
+      const sideSign = state.appearance.character?.handedness === 'left' ? -1 : 1;
+      const gx = state.golferPos.x - Math.cos(yawForShadow) * 0.78 * sideSign;
+      const gz = state.golferPos.z - Math.sin(yawForShadow) * 0.78 * sideSign;
       this.golferShadow.position.set(gx, state.golferPos.y + 0.04, gz);
     }
 

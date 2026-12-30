@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
+import type { CharacterProfile, FacialHair, HairStyle, Handedness } from '../game/career';
 import type { ApparelItemDef, ClubSetDef } from '../game/progression';
 import type { ClubSpec } from '../game/types';
 import type { SwingPhase } from '../ui/golfUI';
@@ -11,6 +12,7 @@ export interface GolferAppearance {
   headwear: ApparelItemDef;
   ball: ApparelItemDef;
   clubSet: ClubSetDef;
+  character?: CharacterProfile;
 }
 
 export interface GolferRig {
@@ -21,6 +23,12 @@ export interface GolferRig {
   armSwingPivot: THREE.Group;
   clubPivot: THREE.Group;
   shirtMaterials: (THREE.MeshStandardMaterial | THREE.MeshLambertMaterial)[];
+  skinMaterial: THREE.MeshStandardMaterial;
+  faceMaterial: THREE.MeshStandardMaterial;
+  hairMaterials: [THREE.MeshStandardMaterial, THREE.MeshStandardMaterial, THREE.MeshStandardMaterial];
+  hairGroups: Record<Exclude<HairStyle, 'bald'>, THREE.Group>;
+  lastFaceKey: string;
+  handedness: Handedness;
   pantsMaterial: THREE.MeshStandardMaterial;
   shoeMaterial: THREE.MeshPhysicalMaterial;
   shoeLaceMaterial: THREE.MeshStandardMaterial;
@@ -419,30 +427,72 @@ function buildBrandEmblemTexture(kind: 'whale' | 'crown' | 'surfer' | 'stripe'):
   return tex;
 }
 
-/** Retro PS2-style painted face texture matching the photo (fair skin, blonde brows, focused game face). */
-function buildGolferFaceTexture(): THREE.CanvasTexture {
+const faceTextureCache = new Map<string, THREE.CanvasTexture>();
+
+/** Retro PS2-style painted face texture parameterized by skin tone, hair/brow color & facial hair! */
+function buildGolferFaceTexture(
+  skinHex = '#e6bc9c',
+  hairHex = '#a87d4b',
+  facialHair: FacialHair = 'none',
+): THREE.CanvasTexture {
+  const key = `${skinHex}|${hairHex}|${facialHair}`;
+  const cached = faceTextureCache.get(key);
+  if (cached) return cached;
+
   const c = document.createElement('canvas');
   c.width = 128;
   c.height = 128;
   const ctx = c.getContext('2d')!;
-  ctx.fillStyle = '#e6bc9c';
+  ctx.fillStyle = skinHex;
   ctx.fillRect(0, 0, 128, 128);
 
   // Subtle warm cheek & jawline shading
   const cheekG = ctx.createRadialGradient(36, 70, 4, 36, 70, 22);
-  cheekG.addColorStop(0, 'rgba(218, 134, 114, 0.35)');
-  cheekG.addColorStop(1, 'rgba(218, 134, 114, 0)');
+  cheekG.addColorStop(0, 'rgba(195, 108, 92, 0.24)');
+  cheekG.addColorStop(1, 'rgba(195, 108, 92, 0)');
   ctx.fillStyle = cheekG;
   ctx.fillRect(0, 0, 128, 128);
 
   const cheekG2 = ctx.createRadialGradient(92, 70, 4, 92, 70, 22);
-  cheekG2.addColorStop(0, 'rgba(218, 134, 114, 0.35)');
-  cheekG2.addColorStop(1, 'rgba(218, 134, 114, 0)');
+  cheekG2.addColorStop(0, 'rgba(195, 108, 92, 0.24)');
+  cheekG2.addColorStop(1, 'rgba(195, 108, 92, 0)');
   ctx.fillStyle = cheekG2;
   ctx.fillRect(0, 0, 128, 128);
 
-  // Blonde-light-brown brows
-  ctx.fillStyle = '#a87d4b';
+  // Darker brow/beard tone derived from hair color
+  const hCol = new THREE.Color(hairHex).multiplyScalar(0.74);
+  const browStyle = `#${hCol.getHexString()}`;
+
+  // Facial hair styles (stubble / goatee / full beard)
+  if (facialHair === 'stubble') {
+    ctx.fillStyle = browStyle;
+    ctx.globalAlpha = 0.28;
+    ctx.beginPath();
+    ctx.ellipse(64, 104, 38, 22, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.globalAlpha = 1;
+  } else if (facialHair === 'goatee') {
+    ctx.fillStyle = browStyle;
+    ctx.globalAlpha = 0.88;
+    ctx.beginPath();
+    ctx.ellipse(64, 104, 18, 15, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillRect(48, 86, 32, 6);
+    ctx.globalAlpha = 1;
+  } else if (facialHair === 'beard') {
+    ctx.fillStyle = browStyle;
+    ctx.globalAlpha = 0.92;
+    ctx.beginPath();
+    ctx.ellipse(64, 105, 42, 24, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillRect(24, 78, 12, 26);
+    ctx.fillRect(92, 78, 12, 26);
+    ctx.fillRect(45, 86, 38, 6);
+    ctx.globalAlpha = 1;
+  }
+
+  // Brows
+  ctx.fillStyle = browStyle;
   ctx.fillRect(28, 43, 24, 5);
   ctx.fillRect(76, 43, 24, 5);
 
@@ -463,29 +513,30 @@ function buildGolferFaceTexture(): THREE.CanvasTexture {
   }
 
   // Subtle nose bridge shadow & nostrils
-  ctx.fillStyle = 'rgba(155, 102, 76, 0.35)';
+  ctx.fillStyle = 'rgba(90, 52, 34, 0.28)';
   ctx.fillRect(60, 56, 8, 22);
-  ctx.fillStyle = 'rgba(120, 74, 54, 0.45)';
+  ctx.fillStyle = 'rgba(70, 38, 24, 0.42)';
   ctx.beginPath();
   ctx.arc(58, 78, 2.2, 0, Math.PI * 2);
   ctx.arc(70, 78, 2.2, 0, Math.PI * 2);
   ctx.fill();
 
   // Serious focused mouth
-  ctx.fillStyle = '#be7b6e';
+  ctx.fillStyle = '#b46f64';
   ctx.beginPath();
-  ctx.ellipse(64, 95, 14, 4.5, 0, 0, Math.PI * 2);
+  ctx.ellipse(64, 95, 13, 4.2, 0, 0, Math.PI * 2);
   ctx.fill();
-  ctx.strokeStyle = '#7e4840';
+  ctx.strokeStyle = '#6d3c35';
   ctx.lineWidth = 2;
   ctx.beginPath();
-  ctx.moveTo(51, 95);
-  ctx.lineTo(77, 95);
+  ctx.moveTo(52, 95);
+  ctx.lineTo(76, 95);
   ctx.stroke();
 
   const tex = new THREE.CanvasTexture(c);
   tex.colorSpace = THREE.SRGBColorSpace;
   tex.needsUpdate = true;
+  faceTextureCache.set(key, tex);
   return tex;
 }
 
@@ -690,27 +741,31 @@ export function createGolferRig(shirtColor = '#141f3d', customGolfer?: THREE.Gro
   earR.position.set(0.0, 0.19, 0.125);
   headPivot.add(earL, earR);
 
-  // Signature fluffy curly golden-blonde hair (16 layered curl puffs across crown, fringe, sides & nape!)
+  // --- 6 Swappable Character Creator 3D Hairstyles ---
+  const hairCurlsGroup = new THREE.Group();
   const hairCurls: Array<[number, number, number, number, number]> = [
-    // [x, y, z, radius, tone(0=light,1=mid,2=dark)]
     [0.01, 0.34, 0.0, 0.095, 0],
     [0.07, 0.33, -0.06, 0.075, 0],
     [0.07, 0.33, 0.06, 0.075, 0],
-    [0.115, 0.295, 0.0, 0.072, 0],     // fluffy forehead fringe!
+    [0.115, 0.295, 0.0, 0.072, 0],
     [0.105, 0.285, -0.075, 0.066, 1],
     [0.105, 0.285, 0.075, 0.066, 1],
-    [0.02, 0.31, -0.11, 0.074, 1],     // fluffy sides
+    [0.02, 0.31, -0.11, 0.074, 1],
     [0.02, 0.31, 0.11, 0.074, 1],
     [-0.05, 0.33, -0.07, 0.082, 1],
     [-0.05, 0.33, 0.07, 0.082, 1],
-    [-0.08, 0.30, 0.0, 0.088, 1],      // back crown (prominent from behind-golfer tee cam!)
+    [-0.08, 0.30, 0.0, 0.088, 1],
     [-0.105, 0.23, -0.07, 0.072, 2],
     [-0.105, 0.23, 0.07, 0.072, 2],
-    [-0.11, 0.21, 0.0, 0.076, 2],      // nape curls
+    [-0.11, 0.21, 0.0, 0.076, 2],
     [-0.03, 0.24, -0.125, 0.058, 2],
     [-0.03, 0.24, 0.125, 0.058, 2],
   ];
-  const hairMats = [hairLightMat, hairMidMat, hairDarkMat];
+  const hairMats: [THREE.MeshStandardMaterial, THREE.MeshStandardMaterial, THREE.MeshStandardMaterial] = [
+    hairLightMat,
+    hairMidMat,
+    hairDarkMat,
+  ];
   const curlGeo = new THREE.IcosahedronGeometry(1, 1);
   for (const [hx, hy, hz, hr, tone] of hairCurls) {
     const puff = new THREE.Mesh(curlGeo, hairMats[tone]);
@@ -718,8 +773,75 @@ export function createGolferRig(shirtColor = '#141f3d', customGolfer?: THREE.Gro
     puff.scale.set(hr * 1.08, hr * 0.92, hr * 1.05);
     puff.rotation.set(hx * 7, hy * 9, hz * 5);
     puff.castShadow = true;
-    headPivot.add(puff);
+    hairCurlsGroup.add(puff);
   }
+  headPivot.add(hairCurlsGroup);
+
+  // Classic Tour Short Parted Hair
+  const hairClassicGroup = new THREE.Group();
+  const classicCrown = new THREE.Mesh(new THREE.SphereGeometry(0.146, 12, 8, 0, Math.PI * 2, 0, Math.PI * 0.58), hairMidMat);
+  classicCrown.scale.set(0.98, 1.05, 0.95);
+  classicCrown.position.set(0.0, 0.23, 0);
+  classicCrown.castShadow = true;
+  const classicSweep = box(0.15, 0.055, 0.19, hairLightMat, 0.04, 0.34, 0.015);
+  classicSweep.rotation.z = -0.12;
+  const classicBack = box(0.10, 0.11, 0.20, hairDarkMat, -0.095, 0.22, 0);
+  hairClassicGroup.add(classicCrown, classicSweep, classicBack);
+  hairClassicGroup.visible = false;
+  headPivot.add(hairClassicGroup);
+
+  // Tight Military / Pro Buzz Cut
+  const hairBuzzGroup = new THREE.Group();
+  const buzzCap = new THREE.Mesh(new THREE.SphereGeometry(0.139, 12, 8, 0, Math.PI * 2, 0, Math.PI * 0.54), hairDarkMat);
+  buzzCap.scale.set(0.96, 1.11, 0.93);
+  buzzCap.position.set(0.008, 0.208, 0);
+  hairBuzzGroup.add(buzzCap);
+  hairBuzzGroup.visible = false;
+  headPivot.add(hairBuzzGroup);
+
+  // Tour Flow / Long Back Hair
+  const hairFlowGroup = new THREE.Group();
+  const flowTop = new THREE.Mesh(new THREE.SphereGeometry(0.148, 12, 8, 0, Math.PI * 2, 0, Math.PI * 0.58), hairLightMat);
+  flowTop.position.set(0.0, 0.23, 0);
+  const flowBack = box(0.11, 0.24, 0.23, hairMidMat, -0.11, 0.14, 0);
+  flowBack.rotation.z = 0.18;
+  const flowL = box(0.09, 0.17, 0.05, hairDarkMat, -0.03, 0.18, -0.125);
+  const flowR = box(0.09, 0.17, 0.05, hairDarkMat, -0.03, 0.18, 0.125);
+  hairFlowGroup.add(flowTop, flowBack, flowL, flowR);
+  hairFlowGroup.visible = false;
+  headPivot.add(hairFlowGroup);
+
+  // 2001 Frost-Tipped / Spiky Style
+  const hairSpikyGroup = new THREE.Group();
+  const spikyBase = new THREE.Mesh(new THREE.SphereGeometry(0.142, 10, 8, 0, Math.PI * 2, 0, Math.PI * 0.55), hairMidMat);
+  spikyBase.position.set(0.005, 0.22, 0);
+  hairSpikyGroup.add(spikyBase);
+  const spikeGeo = new THREE.ConeGeometry(0.042, 0.11, 5);
+  const spikeCoords: Array<[number, number, number, number, number]> = [
+    [0.08, 0.36, 0, 0, -0.35],
+    [0.03, 0.38, -0.05, -0.25, -0.1],
+    [0.03, 0.38, 0.05, 0.25, -0.1],
+    [-0.03, 0.37, 0, 0, 0.2],
+    [-0.07, 0.33, -0.06, -0.3, 0.4],
+    [-0.07, 0.33, 0.06, 0.3, 0.4],
+  ];
+  for (const [sx, sy, sz, rx, rz] of spikeCoords) {
+    const sp = new THREE.Mesh(spikeGeo, hairLightMat);
+    sp.position.set(sx, sy, sz);
+    sp.rotation.set(rx, 0, rz);
+    sp.castShadow = true;
+    hairSpikyGroup.add(sp);
+  }
+  hairSpikyGroup.visible = false;
+  headPivot.add(hairSpikyGroup);
+
+  const hairGroups: Record<Exclude<HairStyle, 'bald'>, THREE.Group> = {
+    curls: hairCurlsGroup,
+    classic: hairClassicGroup,
+    buzz: hairBuzzGroup,
+    flow: hairFlowGroup,
+    spiky: hairSpikyGroup,
+  };
 
   // --- Toggleable Locker Room Headwear (Cap, Visor, Bucket Hat) ---
   const capGroup = new THREE.Group();
@@ -833,6 +955,12 @@ export function createGolferRig(shirtColor = '#141f3d', customGolfer?: THREE.Gro
     armSwingPivot,
     clubPivot,
     shirtMaterials: [shirtMat],
+    skinMaterial: skinMat,
+    faceMaterial: faceMat,
+    hairMaterials: hairMats,
+    hairGroups,
+    lastFaceKey: '#e6bc9c|#a87d4b|none',
+    handedness: 'right',
     pantsMaterial: pantsMat,
     shoeMaterial: shoeMat,
     shoeLaceMaterial: shoeLaceMat,
@@ -944,6 +1072,53 @@ export function applyGolferAppearance(rig: GolferRig, app: GolferAppearance, shi
     rig.headwear.bucketBandMat.color.set(app.headwear.accentColor ?? '#1b3159');
   }
 
+  // Apply Character Creator customizations (skin tone, hair style/color, facial hair, build, height, handedness!)
+  if (app.character && !rig.isCustomModel) {
+    const ch = app.character;
+    rig.skinMaterial.color.set(ch.skinTone);
+
+    // Shade 3 hair materials from base hair color
+    const baseHair = new THREE.Color(ch.hairColor);
+    rig.hairMaterials[0].color.copy(baseHair);
+    rig.hairMaterials[1].color.copy(baseHair).multiplyScalar(0.86);
+    rig.hairMaterials[2].color.copy(baseHair).multiplyScalar(0.72);
+
+    // Toggle selected 3D hair style (hide top hair slightly if wearing a full cap/bucket so it doesn't poke through)
+    const hatStyle = app.headwear.style ?? 'none';
+    const fullHat = hatStyle === 'cap' || hatStyle === 'bucket';
+    (Object.keys(rig.hairGroups) as Array<Exclude<HairStyle, 'bald'>>).forEach((styleKey) => {
+      const grp = rig.hairGroups[styleKey];
+      const active = ch.hairStyle === styleKey;
+      grp.visible = active && !(fullHat && styleKey === 'spiky');
+      if (active) {
+        grp.scale.setScalar(fullHat ? 0.90 : 1.0);
+      }
+    });
+
+    // Update cached retro face texture if skin/hair/facial hair changed
+    const fKey = `${ch.skinTone}|${ch.hairColor}|${ch.facialHair}`;
+    if (rig.lastFaceKey !== fKey) {
+      rig.lastFaceKey = fKey;
+      rig.faceMaterial.map = buildGolferFaceTexture(ch.skinTone, ch.hairColor, ch.facialHair);
+      rig.faceMaterial.needsUpdate = true;
+    }
+
+    // Apply height & build proportions
+    const hScale = ch.height === 'short' ? 0.93 : ch.height === 'tall' ? 1.08 : 1.0;
+    const wScale = ch.build === 'slim' ? 0.89 : ch.build === 'power' ? 1.13 : 1.0;
+    rig.bodyGroup.scale.set(wScale * hScale, hScale, wScale * hScale);
+
+    // Apply handedness (Left-handed stands on +X facing -X, aiming down -Z!)
+    rig.handedness = ch.handedness;
+    if (ch.handedness === 'left') {
+      rig.bodyGroup.position.set(0.78 * hScale, 0, 0.04);
+      rig.bodyGroup.rotation.y = Math.PI;
+    } else {
+      rig.bodyGroup.position.set(-0.78 * hScale, 0, 0.04);
+      rig.bodyGroup.rotation.y = 0;
+    }
+  }
+
   // Apply Pro Shop Club Set metallic finish!
   rig.clubHeadMaterial.color.set(app.clubSet.finish.headColor);
   rig.clubFaceMaterial.color.set(app.clubSet.finish.faceColor);
@@ -1028,10 +1203,11 @@ export function updateGolferPose(
     }
   }
 
-  rig.armSwingPivot.rotation.x = armAngle;
-  rig.torsoPivot.rotation.y = torsoTurn;
-  rig.clubPivot.rotation.x = wristLag;
-  rig.headPivot.rotation.y = -torsoTurn * 0.8 + headTurn;
+  const dir = rig.handedness === 'left' ? -1 : 1;
+  rig.armSwingPivot.rotation.x = armAngle * dir;
+  rig.torsoPivot.rotation.y = torsoTurn * dir;
+  rig.clubPivot.rotation.x = wristLag * dir;
+  rig.headPivot.rotation.y = (-torsoTurn * 0.8 + headTurn) * dir;
 }
 
 /* ------------------------------------------------------------------ */

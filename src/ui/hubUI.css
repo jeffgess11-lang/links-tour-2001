@@ -75,6 +75,39 @@
 }
 .hub-tab:active { transform: translateY(1px); }
 
+.hub-right-chips {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+.hub-ovr-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 40px;
+  padding: 0 9px;
+  background: linear-gradient(180deg, #1b4d2c, #0d2b17);
+  border: 2px solid #e8b931;
+  border-radius: 2px;
+  color: #f7f7f2;
+  cursor: pointer;
+}
+.hub-ovr-chip small {
+  font-size: 9px;
+  font-weight: 800;
+  letter-spacing: 0.1em;
+  color: #ffd967;
+}
+.hub-ovr-chip b {
+  font-family: "Arial Black", "Helvetica Neue", Arial, sans-serif;
+  font-size: 16px;
+  color: #fff;
+}
+.hub-tab-career {
+  border-top-color: rgba(255, 217, 103, 0.55);
+}
+
 .hub-coins {
   flex: none;
   display: inline-flex;
@@ -776,4 +809,582 @@
   background: #e8b931;
   color: #1a1200;
   border: 1px solid #000;
+}
+
+/* =====================================================================
+   CAREER MODE HQ, CHARACTER CREATOR & TOURNAMENT RECAP MODAL
+   ===================================================================== */
+
+.car-hero {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px;
+  background: linear-gradient(135deg, #16346a 0%, #0b1f3a 55%, #0c2c1b 100%);
+  border: 2px solid #e8b931;
+  box-shadow: inset 1px 1px 0 rgba(255, 255, 255, 0.2);
+}
+.car-hero-left {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+}
+.car-ovr-badge {
+  flex: none;
+  width: 68px;
+  height: 68px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  background: linear-gradient(180deg, #ffe27a, #e8b931 60%, #a87b0e);
+  color: #1a1200;
+  border: 2px solid #000;
+  box-shadow: inset 0 2px 0 rgba(255, 255, 255, 0.5);
+  line-height: 1;
+}
+.car-ovr-badge small {
+  font-size: 10px;
+  font-weight: 900;
+  letter-spacing: 0.14em;
+}
+.car-ovr-badge b {
+  font-family: "Arial Black", "Helvetica Neue", Arial, sans-serif;
+  font-size: 30px;
+}
+.car-ovr-inline {
+  padding: 4px 10px;
+  background: linear-gradient(180deg, #ffe27a, #e8b931);
+  color: #1a1200;
+  border: 2px solid #000;
+  font-family: "Arial Black", Arial, sans-serif;
+  font-size: 15px;
+}
+.car-id {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+.car-id h2 {
+  margin: 0;
+  font-family: "Arial Black", "Helvetica Neue", Arial, sans-serif;
+  font-style: italic;
+  font-size: clamp(20px, 4.5vw, 28px);
+  color: #fff;
+  text-shadow: 2px 2px 0 #000;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.car-badges {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+.car-badge {
+  padding: 2px 7px;
+  font-size: 10px;
+  font-weight: 900;
+  letter-spacing: 0.08em;
+  border: 1px solid #000;
+  background: #0a1a14;
+  color: #d6e4f2;
+}
+.car-badge.is-year { background: #1d4282; color: #fff; }
+.car-badge.is-qschool { background: #4a3d1a; color: #ffe27a; }
+.car-badge.is-card { background: #e8b931; color: #1a1200; }
+.car-badge.is-masters { background: #146e38; color: #ffe87c; border-color: #ffe87c; }
+.car-sub-stats {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 14px;
+  font-size: 12px;
+  color: #b7c7e6;
+  font-weight: 700;
+}
+.car-sub-stats b { color: #ffd967; font-size: 14px; }
+
+.car-hero-right {
+  display: flex;
+  align-items: flex-end;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.car-round-len {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+.car-round-len small {
+  font-size: 9px;
+  font-weight: 800;
+  letter-spacing: 0.12em;
+  color: #ffd967;
+}
+.car-mini-seg { display: flex; }
+.car-mini-btn {
+  min-width: 40px;
+  min-height: 38px;
+  padding: 0 8px;
+  font-weight: 900;
+  font-size: 12px;
+  color: #c9d6cf;
+  background: #0a1913;
+  border: 1px solid #000;
+  cursor: pointer;
+}
+.car-mini-btn[aria-pressed="true"] {
+  background: #e8b931;
+  color: #1a1200;
+}
+.car-edit-btn {
+  width: auto !important;
+  padding: 0 14px;
+  min-height: 38px !important;
+}
+
+.car-callout {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 10px 12px;
+  background: linear-gradient(90deg, rgba(232, 185, 49, 0.24), rgba(11, 31, 58, 0.92));
+  border: 2px solid #e8b931;
+}
+.car-callout b { color: #ffd967; font-size: 14px; letter-spacing: 0.04em; }
+.car-callout p { margin: 2px 0 0; font-size: 12px; color: #dbe7df; }
+.car-callout-btn { width: auto !important; padding: 0 16px; min-height: 44px !important; }
+
+.car-goal-strip {
+  padding: 8px 12px;
+  font-size: 13px;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  background: rgba(11, 31, 58, 0.88);
+  border: 1px solid #000;
+  border-left: 4px solid #e8b931;
+  color: #f7f7f2;
+}
+.car-goal-strip.is-good {
+  background: linear-gradient(90deg, #124d26, #0b2c17);
+  border-left-color: #6eff98;
+  color: #fff6c2;
+}
+
+.car-advance-box {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 14px;
+  background: linear-gradient(135deg, #1a3b73, #0d264d);
+  border: 2px solid #e8b931;
+}
+.car-advance-box.is-promo {
+  background: linear-gradient(135deg, #156634, #0c3b1e 65%, #3d2c05);
+  border-color: #ffe27a;
+}
+.car-advance-box h3 {
+  margin: 0;
+  font-family: "Arial Black", Arial, sans-serif;
+  font-style: italic;
+  font-size: 18px;
+  color: #ffe27a;
+}
+.car-advance-box p { margin: 3px 0 0; font-size: 13px; color: #e2ede6; }
+.car-adv-btn { width: auto !important; padding: 0 18px; min-height: 46px !important; }
+
+.car-ev-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(290px, 1fr));
+  gap: 10px;
+}
+.car-ev-card {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 12px;
+  background: linear-gradient(180deg, rgba(18, 44, 34, 0.94), rgba(10, 26, 20, 0.95));
+  border: 1px solid #000;
+  border-top: 3px solid #2e69b8;
+  box-shadow: inset 1px 1px 0 rgba(255, 255, 255, 0.14);
+}
+.car-ev-card.is-major {
+  background: linear-gradient(165deg, rgba(18, 76, 40, 0.96), rgba(9, 38, 20, 0.96) 68%, rgba(44, 32, 6, 0.96));
+  border: 2px solid #e8b931;
+}
+.car-ev-card.is-done { opacity: 0.88; border-top-color: #3fae49; }
+.car-ev-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 6px;
+  font-size: 10px;
+  font-weight: 900;
+  letter-spacing: 0.1em;
+}
+.car-ev-num { color: #ffd967; }
+.car-ev-purse {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  color: #ffe27a;
+}
+.car-ev-card h3 {
+  margin: 0;
+  font-family: "Arial Black", "Helvetica Neue", Arial, sans-serif;
+  font-style: italic;
+  font-size: 18px;
+  color: #fff;
+  text-shadow: 2px 2px 0 #000;
+}
+.car-ev-course { font-size: 12px; color: #dbe9df; }
+.car-stars { color: #e8b931; letter-spacing: 0.05em; }
+.car-ev-tag { margin: 0; font-size: 12px; color: #b5c9bc; line-height: 1.25; }
+.car-ev-meta {
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  color: #8fb4cc;
+  margin-bottom: 4px;
+}
+.car-masters-btn {
+  color: #fff8d4;
+  background: linear-gradient(180deg, #218c48, #0f5228 60%, #093619);
+  border: 2px solid #ffd967 !important;
+}
+.car-ev-done {
+  margin-top: auto;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 10px;
+  background: rgba(0, 0, 0, 0.38);
+  border: 1px solid #3fae49;
+}
+.car-ev-pos {
+  font-family: "Arial Black", Arial, sans-serif;
+  font-size: 16px;
+  color: #ffd967;
+}
+.car-ev-score {
+  padding: 2px 6px;
+  background: #fff;
+  color: #000;
+  font-family: "Arial Black", Arial, sans-serif;
+  font-size: 13px;
+}
+.car-ev-done small { margin-left: auto; font-size: 11px; color: #b7d1be; font-weight: 700; }
+
+/* Attributes / OVR Training */
+.car-train-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 10px 12px;
+  background: rgba(11, 31, 58, 0.85);
+  border: 1px solid #000;
+  border-left: 3px solid #e8b931;
+}
+.car-train-head small { display: block; color: #b7c7b9; font-size: 12px; margin-top: 2px; }
+.car-gold { color: #ffd967 !important; }
+.car-ovr-big {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 4px 12px;
+  background: #e8b931;
+  color: #1a1200;
+  border: 2px solid #000;
+  line-height: 1;
+}
+.car-ovr-big small { font-size: 9px; font-weight: 900; }
+.car-ovr-big b { font-family: "Arial Black", Arial, sans-serif; font-size: 24px; }
+
+.car-attr-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+  gap: 10px;
+}
+.car-attr-card {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 11px;
+  background: rgba(12, 32, 24, 0.94);
+  border: 1px solid #000;
+  box-shadow: inset 1px 1px 0 rgba(255, 255, 255, 0.14);
+}
+.car-attr-top { display: flex; justify-content: space-between; align-items: flex-start; gap: 8px; }
+.car-attr-top b { font-family: "Arial Black", Arial, sans-serif; font-size: 15px; color: #fff; }
+.car-attr-top small { display: block; font-size: 11px; color: #a8bfb2; }
+.car-attr-num {
+  font-family: "Arial Black", Arial, sans-serif;
+  font-size: 26px;
+  color: #ffd967;
+  line-height: 1;
+}
+.car-attr-bar {
+  height: 10px;
+  background: #06120d;
+  border: 1px solid #000;
+}
+.car-attr-fill {
+  height: 100%;
+  background: linear-gradient(90deg, #2e9e44, #9ee04a 55%, #ffd967);
+}
+.car-attr-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+
+.car-td-ovr {
+  font-family: "Arial Black", Arial, sans-serif;
+  color: #9ee04a;
+  text-align: center;
+  width: 52px;
+}
+.car-cutline td {
+  text-align: center;
+  padding: 6px 8px !important;
+  background: linear-gradient(90deg, #104522, #1b6935, #104522);
+  color: #ffe27a;
+  font-family: "Arial Black", Arial, sans-serif;
+  font-size: 11px;
+  letter-spacing: 0.12em;
+  border-top: 2px solid #e8b931;
+  border-bottom: 2px solid #e8b931;
+}
+
+.car-sec-title {
+  font-family: "Arial Black", Arial, sans-serif;
+  font-style: italic;
+  font-size: 15px;
+  color: #ffd967;
+  letter-spacing: 0.06em;
+  margin-top: 4px;
+}
+.car-trophy-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(230px, 1fr));
+  gap: 8px;
+}
+.car-trophy {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px;
+  background: rgba(16, 40, 31, 0.94);
+  border: 1px solid #e8b931;
+}
+.car-trophy.is-major {
+  background: linear-gradient(135deg, #146332, #0c3b1e);
+  border: 2px solid #ffe27a;
+}
+.car-trophy-icon { font-size: 24px; flex: none; }
+.car-trophy b { display: block; font-size: 14px; color: #fff; }
+.car-trophy small { font-size: 11px; color: #c7d9cd; }
+.car-empty { margin: 4px 0 8px; font-size: 13px; color: #9db8a8; }
+.car-reset-row { margin-top: 12px; display: flex; justify-content: flex-end; }
+.car-reset-btn {
+  width: auto !important;
+  padding: 0 14px;
+  background: linear-gradient(180deg, #8a2020, #4d0d0d);
+  color: #fff;
+}
+
+/* Character Creator Controls */
+.cc-grid-2 {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+@media (max-width: 480px) {
+  .cc-grid-2 { grid-template-columns: 1fr; }
+}
+.cc-field {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.cc-field > span {
+  font-size: 10px;
+  font-weight: 900;
+  letter-spacing: 0.12em;
+  color: #ffd967;
+}
+.cc-input {
+  min-height: 44px;
+  width: 100%;
+  padding: 0 10px;
+  font: 700 16px "Arial Narrow", Arial, sans-serif;
+  color: #fff;
+  background: #06120d;
+  border: 1px solid #000;
+  border-bottom-color: #2e4a3e;
+  border-radius: 2px;
+  user-select: text;
+  -webkit-user-select: text;
+}
+.cc-input option { background: #0a1a14; color: #fff; }
+.cc-swatches {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+.cc-sw {
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  background: transparent;
+  border: 0;
+  position: relative;
+  cursor: pointer;
+}
+.cc-sw::after {
+  content: "";
+  position: absolute;
+  inset: 7px;
+  border-radius: 50%;
+  background: var(--c);
+  border: 2px solid #000;
+}
+.cc-sw[aria-pressed="true"]::after {
+  inset: 4px;
+  border: 3px solid #ffd967;
+  box-shadow: 0 0 0 1px #000;
+}
+.cc-arch-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px;
+}
+.cc-arch {
+  text-align: left;
+  padding: 8px;
+  min-height: 54px;
+  background: #0c1d16;
+  border: 1px solid #000;
+  color: #d6e4dc;
+  cursor: pointer;
+}
+.cc-arch b { display: block; font-size: 13px; color: #fff; }
+.cc-arch small { display: block; font-size: 11px; color: #9db8a8; margin-top: 2px; line-height: 1.2; }
+.cc-arch.is-sel {
+  background: linear-gradient(180deg, rgba(232, 185, 49, 0.25), rgba(16, 40, 31, 0.96));
+  border: 2px solid #e8b931;
+}
+.cc-arch.is-sel b { color: #ffd967; }
+.cc-arch:disabled { opacity: 0.45; cursor: default; }
+
+.cc-attr-preview {
+  display: flex;
+  justify-content: space-between;
+  gap: 6px;
+  padding: 8px 10px;
+  background: rgba(11, 31, 58, 0.86);
+  border: 1px solid #000;
+  font-size: 12px;
+  font-weight: 800;
+  color: #b7c7e6;
+}
+.cc-attr-preview b { color: #ffd967; font-size: 14px; }
+.cc-actions {
+  display: grid;
+  grid-template-columns: 1fr 1.6fr;
+  gap: 8px;
+  margin-top: 4px;
+}
+
+/* Career Tournament Finish Recap Modal */
+.hub-modal {
+  pointer-events: auto;
+  position: absolute;
+  inset: 0;
+  z-index: 40;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: calc(10px + env(safe-area-inset-top, 0px)) 10px calc(10px + env(safe-area-inset-bottom, 0px));
+  background: rgba(3, 10, 7, 0.82);
+}
+.hub-modal-sheet {
+  width: 100%;
+  max-width: 680px;
+  max-height: 100%;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 0 14px 14px;
+  background: linear-gradient(180deg, rgba(16, 40, 31, 0.98), rgba(10, 26, 20, 0.98));
+  border: 2px solid #e8b931;
+}
+.hub-modal-sheet.is-major {
+  border-color: #ffe27a;
+  background: linear-gradient(180deg, #114726, #092414);
+}
+.hub-modal-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin: 0 -14px;
+  padding: 10px 14px;
+  background: linear-gradient(180deg, #16346a, #0b1f3a);
+  border-bottom: 2px solid #000;
+}
+.hub-modal-head small {
+  display: block;
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.1em;
+  color: #ffd967;
+}
+.hub-modal-head h2 {
+  margin: 2px 0 0;
+  font-family: "Arial Black", Arial, sans-serif;
+  font-style: italic;
+  font-size: clamp(18px, 4.5vw, 24px);
+  color: #fff;
+}
+.car-unlock {
+  padding: 9px 12px;
+  font-family: "Arial Black", Arial, sans-serif;
+  font-size: 13px;
+  letter-spacing: 0.04em;
+  border: 2px solid #000;
+  text-align: center;
+}
+.car-unlock.is-card {
+  background: linear-gradient(90deg, #ffd967, #e8b931);
+  color: #1a1200;
+}
+.car-unlock.is-masters {
+  background: linear-gradient(90deg, #167a3d, #249e52, #167a3d);
+  color: #fff6c2;
+  border-color: #ffe27a;
+}
+.car-reward-strip {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 6px;
+}
+@media (max-width: 520px) {
+  .car-reward-strip { grid-template-columns: repeat(2, 1fr); }
+}
+.hub-modal-scroll {
+  flex: 1;
+  min-height: 120px;
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+}
+.hub-modal-actions {
+  display: grid;
+  grid-template-columns: 1fr 1.4fr;
+  gap: 8px;
 }

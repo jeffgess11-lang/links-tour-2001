@@ -262,7 +262,7 @@
   border: 1px solid rgba(255, 255, 255, 0.08);
 }
 .gui-prow .gui-dot { width: 18px; height: 18px; }
-.gui-name-input, .gui-code-input {
+.gui-name-input, .gui-code-input, .gui-select {
   min-height: 44px;
   width: 100%;
   min-width: 0;
@@ -277,6 +277,8 @@
   user-select: text;
   -webkit-user-select: text;
 }
+.gui-select { cursor: pointer; }
+.gui-select option { background: #0a1a14; color: #f7f7f2; }
 .gui-swatches { grid-column: 1 / -1; display: flex; gap: 2px; flex-wrap: wrap; }
 .gui-sw {
   width: 44px;
@@ -315,6 +317,19 @@
   width: min(56vw, 230px);
   border-left: 3px solid var(--gui-gold);
   font-size: 13px;
+}
+.gui-info-event {
+  padding: 3px 7px;
+  background: linear-gradient(90deg, #b98a12, #e8b931);
+  color: #1a1200;
+  font-family: var(--gui-font-head);
+  font-size: 10px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  border-bottom: 1px solid #000;
 }
 .gui-info-top {
   display: flex;
