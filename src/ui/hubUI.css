@@ -437,6 +437,11 @@
   border-color: #ffe26a;
   box-shadow: 0 10px 0 rgba(0, 0, 0, 0.72), 0 0 22px rgba(46, 232, 102, 0.55);
 }
+.bs-card[data-tier="ADMIN"] {
+  background: linear-gradient(155deg, #0b111c 0%, #1c1030 42%, #0a2a38 78%, #2a0a18 100%);
+  border-color: #2ef2ff;
+  box-shadow: 0 10px 0 rgba(0, 0, 0, 0.8), 0 0 24px rgba(46, 242, 255, 0.55);
+}
 
 .bs-ribbon {
   display: flex;
@@ -453,6 +458,7 @@
 }
 .bs-ribbon[data-tier="LEGEND"] { color: #ffe57a; }
 .bs-ribbon[data-tier="MYTHIC"] { color: #6eff98; background: linear-gradient(90deg, #073315, #2f2504, #073315); }
+.bs-ribbon[data-tier="ADMIN"] { color: #2ef2ff; background: linear-gradient(90deg, #060a12, #2b0a1c, #061c26); }
 .bs-ribbon small {
   font-style: normal;
   font-size: 10px;
@@ -572,13 +578,68 @@
   cursor: default;
 }
 
+.bs-footer {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 2px 12px 4px;
+}
 .bs-dots {
   display: flex;
   justify-content: center;
   align-items: center;
   gap: 6px;
-  padding: 2px 12px 4px;
   flex-wrap: wrap;
+}
+.bs-dot[data-tier="ADMIN"].is-active {
+  background: linear-gradient(90deg, #2ef2ff, #ff2e55);
+}
+
+/* Discreet hidden code box tucked into the bottom-right corner of the Pro Shop */
+.bs-secret-box {
+  position: absolute;
+  right: 10px;
+  bottom: 0;
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  opacity: 0.22;
+  transition: opacity 0.18s ease;
+}
+.bs-secret-box:hover,
+.bs-secret-box:focus-within {
+  opacity: 0.95;
+}
+.bs-secret-input {
+  width: 66px;
+  height: 26px;
+  padding: 0 6px;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  color: #2ef2ff;
+  background: rgba(6, 12, 18, 0.72);
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  border-radius: 3px;
+  user-select: text;
+  -webkit-user-select: text;
+}
+.bs-secret-input::placeholder {
+  color: rgba(255, 255, 255, 0.45);
+  text-align: center;
+}
+.bs-secret-go {
+  width: 24px;
+  height: 26px;
+  padding: 0;
+  font-size: 12px;
+  font-weight: 900;
+  color: #2ef2ff;
+  background: rgba(6, 12, 18, 0.8);
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  border-radius: 3px;
+  cursor: pointer;
 }
 .bs-dot {
   width: 12px;

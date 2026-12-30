@@ -1,6 +1,6 @@
 import type { HoleCount } from '../ui/golfUI';
 
-export type ClubTier = 'STARTER' | 'AMATEUR' | 'CLUB' | 'TOUR' | 'PRO' | 'MASTER' | 'LEGEND' | 'MYTHIC';
+export type ClubTier = 'STARTER' | 'AMATEUR' | 'CLUB' | 'TOUR' | 'PRO' | 'MASTER' | 'LEGEND' | 'MYTHIC' | 'ADMIN';
 
 export interface ClubSetDef {
   id: string;
@@ -9,6 +9,7 @@ export interface ClubSetDef {
   tier: ClubTier;
   price: number;
   tagline: string;
+  secret?: boolean;
   /** 1..10 metrics displayed in the Pro Shop and driving real gameplay physics! */
   stats: {
     distance: number;
@@ -218,6 +219,17 @@ export const CLUB_SETS: ClubSetDef[] = [
     tagline: 'Enchanted clover-forged clubs blessed with 12/10 mythic power & luck!',
     stats: { distance: 12, spin: 12, forgiveness: 12, control: 12 },
     finish: { headColor: '#0c7c32', faceColor: '#ffe161', shaftColor: '#2ee866' },
+  },
+  {
+    id: 'admin_smish',
+    name: 'SMISH ADMIN SET',
+    brand: 'DEV VAULT',
+    tier: 'ADMIN',
+    price: 0,
+    secret: true,
+    tagline: 'Classified developer prototype. 15/10 overdrive across every metric.',
+    stats: { distance: 15, spin: 15, forgiveness: 15, control: 15 },
+    finish: { headColor: '#0b0e14', faceColor: '#2ef2ff', shaftColor: '#ff2e55' },
   },
 ];
 
@@ -604,8 +616,8 @@ export function getClubSetBonuses(set: ClubSetDef): ClubSetBonuses {
   return {
     distanceMult: 1 + dDelta * 0.026,
     spinMult: 1 + sDelta * 0.072,
-    forgivenessMult: 1 - fDelta * 0.052, // scales down hook/slice yaw & curve penalty!
-    meterSpeedMult: 1 - cDelta * 0.032,  // higher control = smoother, slightly more controllable swing bar!
+    forgivenessMult: Math.max(0.25, 1 - fDelta * 0.052), // scales down hook/slice yaw & curve penalty!
+    meterSpeedMult: Math.max(0.62, 1 - cDelta * 0.032),  // higher control = smoother, slightly more controllable swing bar!
   };
 }
 
@@ -737,6 +749,27 @@ export class ProgressionStore {
     this.data.equippedApparel[item.category] = id;
     this.save();
     return { ok: true, bought: true, message: `BOUGHT ${item.brand} ${item.name}!`.toUpperCase() };
+  }
+
+  /** Secret Pro Shop code redemption (e.g. "smish" unlocks the 15/10 Admin Set!). */
+  redeemCode(raw: string): { ok: boolean; message: string; unlockedSetId?: string } {
+    const code = raw.trim().toLowerCase();
+    if (code === 'smish') {
+      const alreadyOwned = this.data.ownedClubSets.includes('admin_smish');
+      if (!alreadyOwned) {
+        this.data.ownedClubSets.push('admin_smish');
+        this.data.coins += 50000;
+        this.data.stats.totalCoinsEarned += 50000;
+      }
+      this.data.equippedClubSet = 'admin_smish';
+      this.save();
+      return {
+        ok: true,
+        unlockedSetId: 'admin_smish',
+        message: alreadyOwned ? 'ADMIN SET EQUIPPED!' : 'ADMIN SET UNLOCKED · +50,000 COINS!',
+      };
+    }
+    return { ok: false, message: 'INVALID CODE' };
   }
 
   /** Awards coins & updates career stats after each hole completed by a local player. */

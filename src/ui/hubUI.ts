@@ -140,14 +140,21 @@ export function createHubUI(
     </div>`;
   }
 
+  function visibleShopSets(): ClubSetDef[] {
+    const owned = store.getState().ownedClubSets;
+    return CLUB_SETS.filter((s) => !s.secret || owned.includes(s.id));
+  }
+
   function renderShop(): void {
     const st = store.getState();
+    const sets = visibleShopSets();
+    if (shopIndex >= sets.length) shopIndex = Math.max(0, sets.length - 1);
     const eq = store.getEquippedClubSet();
     const bon = getClubSetBonuses(eq);
     const distBonusPct = Math.round((bon.distanceMult - 1) * 100);
     const spinBonusPct = Math.round((bon.spinMult - 1) * 100);
 
-    const cards = CLUB_SETS.map((set, idx) => {
+    const cards = sets.map((set, idx) => {
       const owned = st.ownedClubSets.includes(set.id);
       const equipped = st.equippedClubSet === set.id;
       const canAfford = st.coins >= set.price;
@@ -157,9 +164,16 @@ export function createHubUI(
           ? `<button type="button" class="bs-act-btn is-equip" data-club="${set.id}">EQUIP SET</button>`
           : `<button type="button" class="bs-act-btn is-buy" data-club="${set.id}" ${canAfford ? '' : 'disabled'}><i class="hub-coin-dot"></i> ${set.price.toLocaleString()}</button>`;
 
+      const ribbonText =
+        set.tier === 'ADMIN'
+          ? '⚡ ADMIN 15/10'
+          : set.tier === 'MYTHIC'
+            ? '🍀 MYTHIC 12/10'
+            : set.tier;
+
       return `<article class="bs-card ${equipped ? 'is-equipped' : ''}" data-tier="${set.tier}" data-sidx="${idx}">
         <div class="bs-ribbon" data-tier="${set.tier}">
-          <span>${set.tier === 'MYTHIC' ? '🍀 MYTHIC 12/10' : set.tier}</span>
+          <span>${ribbonText}</span>
           <small>${esc(set.brand)}</small>
         </div>
         <div class="bs-art-stage">
@@ -179,7 +193,7 @@ export function createHubUI(
       </article>`;
     }).join('');
 
-    const dots = CLUB_SETS.map(
+    const dots = sets.map(
       (set, idx) =>
         `<button type="button" class="bs-dot ${idx === shopIndex ? 'is-active' : ''}" data-jump="${idx}" data-tier="${set.tier}" aria-label="Show ${esc(set.name)}"></button>`,
     ).join('');
@@ -188,7 +202,7 @@ export function createHubUI(
       <div class="bs-shop-head">
         <div>
           <h2>CLUB MARKETPLACE</h2>
-          <span class="hub-head-sub">SWIPE TO BROWSE ${CLUB_SETS.length} SETS · BAG: ${esc(eq.name.toUpperCase())} (+${distBonusPct}% DIST · +${spinBonusPct}% SPIN)</span>
+          <span class="hub-head-sub">SWIPE TO BROWSE ${sets.length} SETS · BAG: ${esc(eq.name.toUpperCase())} (+${distBonusPct}% DIST · +${spinBonusPct}% SPIN)</span>
         </div>
         <div class="bs-nav-btns">
           <button type="button" class="bs-arrow" data-scroll="-1" aria-label="Previous club set">◀</button>
@@ -200,8 +214,36 @@ export function createHubUI(
         <div class="bs-track" data-ref="bsTrack">${cards}</div>
       </div>
 
-      <div class="bs-dots" data-ref="bsDots">${dots}</div>
+      <div class="bs-footer">
+        <div class="bs-dots" data-ref="bsDots">${dots}</div>
+        <form class="bs-secret-box" data-ref="secretForm" autocomplete="off">
+          <input class="bs-secret-input" data-ref="secretInput" type="text" maxlength="16" placeholder="···" aria-label="Secret code" spellcheck="false" />
+          <button type="submit" class="bs-secret-go" aria-label="Submit code">↵</button>
+        </form>
+      </div>
     </div>`;
+
+    const secretForm = shopView.querySelector<HTMLFormElement>('[data-ref="secretForm"]');
+    const secretInput = shopView.querySelector<HTMLInputElement>('[data-ref="secretInput"]');
+    if (secretForm && secretInput) {
+      secretForm.addEventListener('submit', (e) => {
+        e.preventDefault();
+        const val = secretInput.value;
+        if (!val.trim()) return;
+        const res = store.redeemCode(val);
+        secretInput.value = '';
+        callbacks.onNotify(res.message, res.ok ? 'good' : 'hazard');
+        if (res.ok && res.unlockedSetId) {
+          const updatedSets = visibleShopSets();
+          const newIdx = updatedSets.findIndex((s) => s.id === res.unlockedSetId);
+          if (newIdx >= 0) {
+            shopIndex = newIdx;
+            renderShop();
+            scrollToCard(newIdx);
+          }
+        }
+      });
+    }
 
     const track = shopView.querySelector<HTMLElement>('[data-ref="bsTrack"]');
     if (track) {
@@ -384,8 +426,31 @@ export function createHubUI(
   }
 
   function scrollToCard(idx: number): void {
-    const clamped = Math.max(0, Math.min(CLUB_SETS.length - 1, idx));
+    const sets = visibleShopSets();
+    const clamped = Math.max(0, Math.min(sets.length - 1, idx));
     shopIndex = clamped;
+    const secretForm = shopView.querySelector<HTMLFormElement>('[data-ref="secretForm"]');
+    const secretInput = shopView.querySelector<HTMLInputElement>('[data-ref="secretInput"]');
+    if (secretForm && secretInput) {
+      secretForm.addEventListener('submit', (e) => {
+        e.preventDefault();
+        const val = secretInput.value;
+        if (!val.trim()) return;
+        const res = store.redeemCode(val);
+        secretInput.value = '';
+        callbacks.onNotify(res.message, res.ok ? 'good' : 'hazard');
+        if (res.ok && res.unlockedSetId) {
+          const updatedSets = visibleShopSets();
+          const newIdx = updatedSets.findIndex((s) => s.id === res.unlockedSetId);
+          if (newIdx >= 0) {
+            shopIndex = newIdx;
+            renderShop();
+            scrollToCard(newIdx);
+          }
+        }
+      });
+    }
+
     const track = shopView.querySelector<HTMLElement>('[data-ref="bsTrack"]');
     const card = track?.querySelector<HTMLElement>(`[data-sidx="${clamped}"]`);
     if (track && card) {
