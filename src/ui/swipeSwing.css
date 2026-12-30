@@ -40,15 +40,18 @@
   }
 }
 
-/* Hide classic circular SWING button while Swipe Pad is active & leave clean room */
+/* Hide classic circular SWING button while Swipe Pad is active & leave clean room in ALL orientations */
 .is-swipe-mode .gui-swing {
   visibility: hidden !important;
   pointer-events: none !important;
 }
 .is-swipe-mode .gui-meter-wrap {
-  margin-right: 118px;
+  margin-right: 120px;
 }
 @media (orientation: landscape) {
+  .is-swipe-mode .gui-bottom {
+    grid-template-columns: auto 1fr 120px;
+  }
   .is-swipe-mode .gui-meter-wrap {
     margin-right: 0;
   }
