@@ -205,11 +205,13 @@ export function applyFoliageSssAndSway(
         '#include <color_fragment>',
         `#include <color_fragment>
         {
-          // Backlit Subsurface Scattering (SSS) through translucent tree leaves & grass blades!
+          // Backlit Subsurface Scattering (SSS) + Lettier Fresnel Rim Lighting on tree canopies & grass!
           vec3 V = normalize(cameraPosition - vFolWorldPos);
           vec3 L = normalize(uSunDir);
           float backLight = pow(clamp(dot(V, -L), 0.0, 1.0), 2.8);
+          float rim = pow(1.0 - max(dot(normalize(vNormal), V), 0.0), 3.2);
           diffuseColor.rgb += vec3(0.32, 0.48, 0.10) * backLight * (0.28 + 0.55 * vCrownFactor);
+          diffuseColor.rgb += vec3(0.34, 0.30, 0.14) * rim * (0.22 + 0.45 * vCrownFactor);
         }`,
       );
   });
@@ -261,13 +263,16 @@ const WATER_FRAG_COMMON = /* glsl */ `
     // Physical water Fresnel (F0 = 0.02 for dielectric water)
     float fresnel = 0.02 + 0.98 * pow(1.0 - max(dot(N, V), 0.0), 4.2);
 
-    // --- Beer-Lambert Optical Water Absorption ---
-    // Approximate radial basin depth (0 at shoreline -> 3.6m in pond center)
+    // --- Beer-Lambert Optical Water Absorption + Animated Underwater Caustics ---
     float edge = length((vUv - 0.5) * 2.0);
     float estDepth = clamp((1.0 - smoothstep(0.15, 0.97, edge)) * 3.8, 0.04, 4.0);
-    // Red absorbs fastest, then green, then blue -> authentic shallow turquoise to deep sapphire!
     vec3 transmittance = exp(-estDepth * vec3(0.55, 0.17, 0.07));
-    vec3 bedColor = vec3(0.52, 0.46, 0.32); // sunlit sandy/pebble pond floor
+    // Shimmering sunlit caustic web projected onto the shallow sandy pond bed!
+    vec2 cp = vWorldPos.xz * 0.42;
+    float c1 = sin(cp.x * 2.3 + uTime * 1.6 + cos(cp.y * 2.1 - uTime * 1.2));
+    float c2 = cos(cp.y * 2.7 - uTime * 1.4 + sin(cp.x * 1.9 + uTime * 1.1));
+    float caustic = pow(clamp(1.0 - abs(c1 + c2) * 0.55, 0.0, 1.0), 4.0);
+    vec3 bedColor = vec3(0.52, 0.46, 0.32) + vec3(0.45, 0.52, 0.40) * caustic * 0.85;
     vec3 scatterCol = vec3(0.03, 0.16, 0.28);
     vec3 underwaterCol = mix(scatterCol, bedColor, transmittance);
 
@@ -521,6 +526,9 @@ export const CinematicPostShader = {
     uInvProjView: { value: new THREE.Matrix4() },
     uCameraPos: { value: new THREE.Vector3() },
     uSunDir: { value: new THREE.Vector3(145, 78, 98).normalize() },
+    uSunScreenPos: { value: new THREE.Vector2(0.5, 0.8) },
+    uSunVisible: { value: 0.0 },
+    uTime: { value: 0.0 },
     uFogColor: { value: new THREE.Color(0xc4dcf0) },
     uFogHeight: { value: 10.0 },
     uFocusDist: { value: 12.0 },
@@ -543,6 +551,9 @@ export const CinematicPostShader = {
     uniform mat4 uInvProjView;
     uniform vec3 uCameraPos;
     uniform vec3 uSunDir;
+    uniform vec2 uSunScreenPos;
+    uniform float uSunVisible;
+    uniform float uTime;
     uniform vec3 uFogColor;
     uniform float uFogHeight;
     uniform float uFocusDist;
@@ -561,86 +572,131 @@ export const CinematicPostShader = {
       return wp.xyz / wp.w;
     }
 
+    // Lettier-style Broadcast Sports Color Grading + Vignette + Anti-banding Film Grain
+    vec3 applyBroadcastFinish(vec3 col, vec2 uv) {
+      // Subtle S-curve contrast & rich Masters-style emerald/golden split-toning
+      float lum = dot(col, vec3(0.2126, 0.7152, 0.0722));
+      vec3 shadows = vec3(0.95, 0.98, 1.04);   // crisp cool shadows
+      vec3 highlights = vec3(1.04, 1.01, 0.95); // warm golden sunlit highlights
+      col *= mix(shadows, highlights, smoothstep(0.12, 0.82, lum));
+      // Subtle saturation lift so turf, sky & apparel pop
+      col = mix(vec3(lum), col, 1.12);
+
+      // Gentle broadcast telephoto lens vignette
+      vec2 vc = uv - 0.5;
+      float vig = 1.0 - dot(vc, vc) * 0.34;
+      col *= clamp(vig, 0.74, 1.0);
+
+      // Whisper-light animated film grain (eliminates sky gradient banding)
+      float grain = fract(sin(dot(uv * uResolution + fract(uTime) * 17.0, vec2(12.9898, 78.233))) * 43758.5453) - 0.5;
+      col += grain * 0.012;
+      return max(col, vec3(0.0));
+    }
+
     void main() {
       vec2 texel = 1.0 / uResolution;
       float rawDepth = texture2D(tDepth, vUv).x;
       float centerD = getLinearDepth(vUv);
-      vec3 baseCol = texture2D(tDiffuse, vUv).rgb;
 
-      // Skip skybox pixels (rawDepth ~ 1.0) for SSAO & aerial perspective,
-      // and clamp ultra-high Sky HDR radiance so bloom never bleeds a milky halo over horizon trees!
+      // Subtle edge chromatic aberration (Lettier lens polish — zero at screen center!)
+      vec2 caOff = (vUv - 0.5) * 0.0018;
+      vec3 baseCol = vec3(
+        texture2D(tDiffuse, clamp(vUv + caOff, vec2(0.001), vec2(0.999))).r,
+        texture2D(tDiffuse, vUv).g,
+        texture2D(tDiffuse, clamp(vUv - caOff, vec2(0.001), vec2(0.999))).b
+      );
+
+      // Skybox pixels: clamp ultra-high Sky HDR radiance so bloom never bleeds milky haze, then apply finish
       bool isSky = rawDepth > 0.9994;
       if (isSky) {
-        gl_FragColor = vec4(min(baseCol, vec3(1.25)), 1.0);
+        gl_FragColor = vec4(applyBroadcastFinish(min(baseCol, vec3(1.22)), vUv), 1.0);
         return;
       }
 
-      // --- 1. Subtle Telephoto Broadcast Depth of Field (DoF) ---
+      // --- 1. Lettier Unsharp-Mask Micro-Sharpening (in-focus foreground) + Bokeh DoF (far background) ---
       vec3 col = baseCol;
-      if (uDofStrength > 0.01) {
-        // Gentle CoC: sharp near focus distance, softly dreamy on distant background (>65 yd away)
-        float distErr = max(0.0, centerD - uFocusDist * 2.2) / max(30.0, uFocusDist * 6.5);
-        float nearErr = max(0.0, (uFocusDist * 0.35) - centerD) / max(4.0, uFocusDist * 0.45);
-        float coc = clamp(max(distErr, nearErr * 0.5) * uDofStrength, 0.0, 1.0);
-        if (coc > 0.05) {
-          float rad = coc * 2.4;
-          vec3 acc = baseCol * 0.28;
-          float wSum = 0.28;
-          // 8-tap Poisson ring
-          const vec2 offs[8] = vec2[8](
-            vec2( 0.92,  0.38), vec2( 0.38,  0.92),
-            vec2(-0.38,  0.92), vec2(-0.92,  0.38),
-            vec2(-0.92, -0.38), vec2(-0.38, -0.92),
-            vec2( 0.38, -0.92), vec2( 0.92, -0.38)
-          );
-          for (int i = 0; i < 8; i++) {
-            vec2 suv = clamp(vUv + offs[i] * texel * rad, vec2(0.001), vec2(0.999));
-            float sd = getLinearDepth(suv);
-            // Prevent sharp foreground golfer from bleeding into blurred background
-            float w = sd >= centerD - 1.5 ? 0.09 : 0.02;
-            acc += texture2D(tDiffuse, suv).rgb * w;
-            wSum += w;
-          }
-          col = acc / wSum;
+      float distErr = max(0.0, centerD - uFocusDist * 2.2) / max(30.0, uFocusDist * 6.5);
+      float nearErr = max(0.0, (uFocusDist * 0.35) - centerD) / max(4.0, uFocusDist * 0.45);
+      float coc = clamp(max(distErr, nearErr * 0.5) * uDofStrength, 0.0, 1.0);
+
+      if (coc > 0.06) {
+        float rad = coc * 2.6;
+        vec3 acc = baseCol * 0.24;
+        float wSum = 0.24;
+        const vec2 offs[8] = vec2[8](
+          vec2( 0.92,  0.38), vec2( 0.38,  0.92),
+          vec2(-0.38,  0.92), vec2(-0.92,  0.38),
+          vec2(-0.92, -0.38), vec2(-0.38, -0.92),
+          vec2( 0.38, -0.92), vec2( 0.92, -0.38)
+        );
+        for (int i = 0; i < 8; i++) {
+          vec2 suv = clamp(vUv + offs[i] * texel * rad, vec2(0.001), vec2(0.999));
+          float sd = getLinearDepth(suv);
+          vec3 sc = texture2D(tDiffuse, suv).rgb;
+          // Bright-highlight bokeh dilation weight (Lettier dilation DoF!)
+          float lumW = 1.0 + smoothstep(0.75, 1.5, dot(sc, vec3(0.3, 0.6, 0.1))) * 0.65;
+          float w = (sd >= centerD - 1.5 ? 0.095 : 0.02) * lumW;
+          acc += sc * w;
+          wSum += w;
         }
+        col = acc / wSum;
+      } else {
+        // Crisp Lettier unsharp mask on focused golfer, ball, mowed stripes & flag!
+        vec3 nSum =
+          texture2D(tDiffuse, vUv + vec2(texel.x, 0.0)).rgb +
+          texture2D(tDiffuse, vUv - vec2(texel.x, 0.0)).rgb +
+          texture2D(tDiffuse, vUv + vec2(0.0, texel.y)).rgb +
+          texture2D(tDiffuse, vUv - vec2(0.0, texel.y)).rgb;
+        col = clamp(col + (col - nSum * 0.25) * 0.28, vec3(0.0), vec3(4.0));
       }
 
-      if (!isSky) {
-        // --- 2. Screen-Space Ambient Occlusion (SSAO) from Hardware Depth ---
-        float ao = 0.0;
-        if (centerD < 160.0) {
-          float radiusPx = clamp(18.0 / max(2.5, centerD * 0.22), 2.5, 9.0);
-          float angle = fract(sin(dot(vUv * uResolution, vec2(12.9898, 78.233))) * 43758.5453) * 6.28318;
-          float ca = cos(angle), sa = sin(angle);
-          mat2 rot = mat2(ca, -sa, sa, ca);
-          const vec2 k[8] = vec2[8](
-            vec2( 0.65,  0.15), vec2(-0.65, -0.15),
-            vec2( 0.15,  0.65), vec2(-0.15, -0.65),
-            vec2( 0.85,  0.60), vec2(-0.85, -0.60),
-            vec2(-0.60,  0.85), vec2( 0.60, -0.85)
-          );
-          for (int i = 0; i < 8; i++) {
-            vec2 suv = clamp(vUv + (rot * k[i]) * texel * radiusPx, vec2(0.001), vec2(0.999));
-            float sd = getLinearDepth(suv);
-            float diff = centerD - sd;
-            // Tight bilateral occlusion range so silhouettes never get dark halos
-            float occ = smoothstep(0.08, 0.75, diff) * (1.0 - smoothstep(1.2, 4.2, diff));
-            ao += occ;
-          }
-          float aoDistFade = 1.0 - smoothstep(95.0, 160.0, centerD);
-          float aoFactor = 1.0 - clamp((ao / 8.0) * 0.58 * aoDistFade, 0.0, 0.45);
-          col *= aoFactor;
+      // --- 2. Screen-Space Ambient Occlusion (SSAO) from Hardware Depth ---
+      float ao = 0.0;
+      if (centerD < 160.0) {
+        float radiusPx = clamp(18.0 / max(2.5, centerD * 0.22), 2.5, 9.0);
+        float angle = fract(sin(dot(vUv * uResolution, vec2(12.9898, 78.233))) * 43758.5453) * 6.28318;
+        float ca = cos(angle), sa = sin(angle);
+        mat2 rot = mat2(ca, -sa, sa, ca);
+        const vec2 k[8] = vec2[8](
+          vec2( 0.65,  0.15), vec2(-0.65, -0.15),
+          vec2( 0.15,  0.65), vec2(-0.15, -0.65),
+          vec2( 0.85,  0.60), vec2(-0.85, -0.60),
+          vec2(-0.60,  0.85), vec2( 0.60, -0.85)
+        );
+        for (int i = 0; i < 8; i++) {
+          vec2 suv = clamp(vUv + (rot * k[i]) * texel * radiusPx, vec2(0.001), vec2(0.999));
+          float sd = getLinearDepth(suv);
+          float diff = centerD - sd;
+          float occ = smoothstep(0.08, 0.75, diff) * (1.0 - smoothstep(1.2, 4.2, diff));
+          ao += occ;
         }
-
-        // --- 3. Subtle Distant Aerial Perspective ONLY (> 280 yd — zero fog on the playable hole!) ---
-        vec3 wp = reconstructWorldPos(vUv, rawDepth);
-        vec3 ray = wp - uCameraPos;
-        float dist = length(ray);
-        float farAerial = smoothstep(280.0, 1050.0, dist) * 0.18;
-        col = mix(col, uFogColor * 0.78, farAerial);
+        float aoDistFade = 1.0 - smoothstep(95.0, 160.0, centerD);
+        float aoFactor = 1.0 - clamp((ao / 8.0) * 0.58 * aoDistFade, 0.0, 0.45);
+        col *= aoFactor;
       }
 
-      gl_FragColor = vec4(col, 1.0);
+      // --- 3. Subtle Screen-Space Radial God Rays when facing toward the sun! ---
+      if (uSunVisible > 0.01) {
+        vec2 delta = (vUv - uSunScreenPos) * 0.045;
+        vec2 rayUv = vUv;
+        float shafts = 0.0;
+        float decay = 1.0;
+        for (int i = 0; i < 6; i++) {
+          rayUv -= delta;
+          float rd = texture2D(tDepth, clamp(rayUv, vec2(0.001), vec2(0.999))).x;
+          if (rd > 0.999) shafts += decay;
+          decay *= 0.84;
+        }
+        col += vec3(1.0, 0.88, 0.62) * (shafts / 6.0) * 0.085 * uSunVisible;
+      }
+
+      // --- 4. Subtle Distant Aerial Perspective ONLY (> 280 yd — zero fog on the playable hole!) ---
+      vec3 wp = reconstructWorldPos(vUv, rawDepth);
+      float dist = length(wp - uCameraPos);
+      float farAerial = smoothstep(280.0, 1050.0, dist) * 0.16;
+      col = mix(col, uFogColor * 0.78, farAerial);
+
+      gl_FragColor = vec4(applyBroadcastFinish(col, vUv), 1.0);
     }
   `,
 };

@@ -1742,12 +1742,21 @@ export class GolfRenderer {
       this.renderer.render(this.scene, this.camera);
       this.renderer.setRenderTarget(null);
 
-      // Update world-reconstruction matrix & dynamic DoF focus distance
+      // Update world-reconstruction matrix, sun screen pos (for radial god rays) & dynamic DoF focus
       this.invProjView.multiplyMatrices(this.camera.projectionMatrix, this.camera.matrixWorldInverse).invert();
       this.postPass.uniforms.uInvProjView.value.copy(this.invProjView);
       this.postPass.uniforms.uCameraPos.value.copy(this.camera.position);
       this.postPass.uniforms.uFogColor.value.copy(this.fog.color);
       this.postPass.uniforms.uFogHeight.value = Math.min(hole.teeElevation, hole.greenElevation) + 3.0;
+      this.postPass.uniforms.uTime.value = timeSec;
+
+      // Project sun direction into screen UV space for subtle radial light shafts when facing the sun
+      const sunWorld = this.tmpVec.copy(this.camera.position).addScaledVector(this.sunDirUniform.value, 500);
+      const camForward = new THREE.Vector3(0, 0, -1).applyQuaternion(this.camera.quaternion);
+      const sunFacing = clamp(camForward.dot(this.sunDirUniform.value) * 1.4 - 0.15, 0, 1);
+      sunWorld.project(this.camera);
+      this.postPass.uniforms.uSunScreenPos.value.set(sunWorld.x * 0.5 + 0.5, sunWorld.y * 0.5 + 0.5);
+      this.postPass.uniforms.uSunVisible.value = state.cameraMode === 'overhead' ? 0 : sunFacing;
       const focusTarget = showGolfer ? state.ballPos : { x: hole.pin.x, y: hole.greenElevation, z: hole.pin.z };
       const focusDist = this.camera.position.distanceTo(this.tmpVec.set(focusTarget.x, focusTarget.y, focusTarget.z));
       this.postPass.uniforms.uFocusDist.value = Math.max(4.0, focusDist);
