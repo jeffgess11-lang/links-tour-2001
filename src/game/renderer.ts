@@ -6,6 +6,7 @@ import { ShaderPass } from 'three/examples/jsm/postprocessing/ShaderPass.js';
 import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
 import {
+  applyCustomClubs,
   applyCustomGolferModel,
   applyGolferAppearance,
   createClubhouse,
@@ -13,6 +14,7 @@ import {
   createGolferRig,
   createTeeProps,
   createYardageStake,
+  mergeGltfToVertexColoredGeometry,
   setGolferClubKind,
   updateFlagWind,
   updateGolferPose,
@@ -741,6 +743,19 @@ export class GolfRenderer {
     this.customAssets = { ...this.customAssets, ...assets };
     if (assets.golfer) {
       applyCustomGolferModel(this.golferRig, assets.golfer, shirtColor);
+      this.setupCsmForObject(this.golferRig.root);
+    }
+    if (assets.club_driver || assets.club_iron || assets.club_putter) {
+      applyCustomClubs(this.golferRig, assets);
+      this.setupCsmForObject(this.golferRig.clubPivot);
+    }
+    if (assets.tree_pine) {
+      this.pine3DGeo.dispose();
+      this.pine3DGeo = mergeGltfToVertexColoredGeometry(assets.tree_pine);
+    }
+    if (assets.tree_oak) {
+      this.oak3DGeo.dispose();
+      this.oak3DGeo = mergeGltfToVertexColoredGeometry(assets.tree_oak);
     }
     if (assets.flag) {
       const pos = this.flagRig.root.position.clone();

@@ -1,3 +1,10 @@
 {
-  "models": {}
+  "models": {
+    "golfer": "golfer.glb",
+    "tree_pine": "tree_pine.glb",
+    "tree_oak": "tree_oak.glb",
+    "club_driver": "club_driver.glb",
+    "club_iron": "club_iron.glb",
+    "club_putter": "club_putter.glb"
+  }
 }

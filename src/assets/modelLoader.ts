@@ -18,10 +18,13 @@ export interface GolferAppearance {
 export interface GolferRig {
   root: THREE.Group;
   bodyGroup: THREE.Group;
+  hipsGroup: THREE.Group;
   torsoPivot: THREE.Group;
   headPivot: THREE.Group;
   armSwingPivot: THREE.Group;
   clubPivot: THREE.Group;
+  proceduralClubShafts: THREE.Object3D[];
+  facePatchMesh: THREE.Mesh;
   shirtMaterials: (THREE.MeshStandardMaterial | THREE.MeshLambertMaterial)[];
   skinMaterial: THREE.MeshStandardMaterial;
   faceMaterial: THREE.MeshStandardMaterial;
@@ -63,6 +66,9 @@ export interface CustomAssetOverrides {
   flag?: THREE.Group;
   tree_pine?: THREE.Group;
   tree_oak?: THREE.Group;
+  club_driver?: THREE.Group;
+  club_iron?: THREE.Group;
+  club_putter?: THREE.Group;
 }
 
 /* ------------------------------------------------------------------ */
@@ -950,10 +956,13 @@ export function createGolferRig(shirtColor = '#141f3d', customGolfer?: THREE.Gro
   const rig: GolferRig = {
     root,
     bodyGroup,
+    hipsGroup: hips,
     torsoPivot,
     headPivot,
     armSwingPivot,
     clubPivot,
+    proceduralClubShafts: [grip, shaft],
+    facePatchMesh: facePatch,
     shirtMaterials: [shirtMat],
     skinMaterial: skinMat,
     faceMaterial: faceMat,
@@ -997,16 +1006,116 @@ export function createGolferRig(shirtColor = '#141f3d', customGolfer?: THREE.Gro
   return rig;
 }
 
-/** Swap a Blockbench .glb or .bbmodel directly onto the live golfer rig! */
+/**
+ * Swap a Sculta multi-part articulated .glb OR a generic Blockbench .glb/.bbmodel onto the live golfer rig!
+ * When the model has Sculta named sub-parts (legs_*, torso_*, head_*, arms_*), each part is mounted
+ * directly onto its animated swing pivot and bound to live Locker Room & Character Creator materials!
+ */
 export function applyCustomGolferModel(rig: GolferRig, model: THREE.Group, shirtColor: string): void {
-  // Hide procedural body meshes while keeping pivots intact for animation
+  const clone = model.clone(true);
+  clone.updateMatrixWorld(true);
+
+  // Detect Sculta articulated multi-part golfer (parts named legs_*, torso_*, head_*, arms_*)
+  const meshes: THREE.Mesh[] = [];
+  clone.traverse((o) => {
+    if ((o as THREE.Mesh).isMesh) meshes.push(o as THREE.Mesh);
+  });
+  const isScultaArticulated = meshes.some((m) => {
+    const n = (m.name || '').toLowerCase();
+    return n.startsWith('torso_') || n.startsWith('legs_') || n.startsWith('head_') || n.startsWith('arms_');
+  });
+
+  if (isScultaArticulated) {
+    // Remove procedural body meshes while keeping pivots, crest, facePatch, headwear, hairGroups, and clubPivot!
+    rig.hipsGroup.clear();
+
+    for (const child of [...rig.torsoPivot.children]) {
+      if (child !== rig.headPivot && child !== rig.armSwingPivot && child !== rig.crestMesh) {
+        rig.torsoPivot.remove(child);
+      }
+    }
+
+    const keepHead = new Set<THREE.Object3D>([
+      rig.facePatchMesh,
+      rig.headwear.cap,
+      rig.headwear.visor,
+      rig.headwear.bucket,
+      ...Object.values(rig.hairGroups),
+    ]);
+    for (const child of [...rig.headPivot.children]) {
+      if (!keepHead.has(child)) rig.headPivot.remove(child);
+    }
+    // Replace procedural curly hair puffs with Sculta sculpted curly hair so Character Creator hair switching still works!
+    rig.hairGroups.curls.clear();
+
+    for (const child of [...rig.armSwingPivot.children]) {
+      if (child !== rig.clubPivot) rig.armSwingPivot.remove(child);
+    }
+
+    // Reparent each Sculta mesh into its matching animated pivot and bind live Locker Room materials!
+    for (const mesh of meshes) {
+      const n = (mesh.name || '').toLowerCase();
+      mesh.castShadow = true;
+      mesh.receiveShadow = true;
+
+      // Bake any node transform into local space cleanly
+      const holder = new THREE.Group();
+      holder.name = `sculta_${mesh.name}`;
+      holder.add(mesh);
+
+      // Bind live customizable materials by part name
+      if (n.includes('polo') || n.includes('shirt') || n.includes('torso')) {
+        mesh.material = rig.shirtMaterials[0];
+      } else if (n.includes('pelvis') || n === 'legs_left' || n === 'legs_right') {
+        mesh.material = rig.pantsMaterial;
+      } else if (n.includes('shoe_')) {
+        mesh.material = rig.shoeMaterial;
+      } else if (n.includes('sole_')) {
+        mesh.material = rig.shoeSoleMaterial;
+      } else if (n.includes('lace_')) {
+        mesh.material = rig.shoeLaceMaterial;
+      } else if (n.includes('hair_top')) {
+        mesh.material = rig.hairMaterials[0];
+      } else if (n.includes('hair_mid')) {
+        mesh.material = rig.hairMaterials[1];
+      } else if (n.includes('skin') || n === 'arms_left' || n === 'arms_right' || n === 'arms_hand_r') {
+        mesh.material = rig.skinMaterial;
+      }
+
+      if (n.startsWith('legs_')) {
+        rig.hipsGroup.add(holder);
+      } else if (n.startsWith('torso_')) {
+        holder.position.set(0, -1.05, 0);
+        rig.torsoPivot.add(holder);
+      } else if (n.startsWith('head_hair_')) {
+        holder.position.set(-0.03, -1.65, 0);
+        rig.hairGroups.curls.add(holder);
+      } else if (n.startsWith('head_')) {
+        holder.position.set(-0.03, -1.65, 0);
+        rig.headPivot.add(holder);
+      } else if (n.startsWith('arms_')) {
+        holder.position.set(-0.12, -1.53, 0);
+        rig.armSwingPivot.add(holder);
+      } else {
+        rig.hipsGroup.add(holder);
+      }
+    }
+
+    // Align facePatch & crest slightly forward to sit crisply on sculpted Sculta head & polo chest
+    rig.facePatchMesh.position.set(0.141, 0.205, 0);
+    rig.crestMesh.position.set(0.160, 0.43, -0.112);
+
+    rig.isCustomModel = false; // Keep full articulated swing & Character Creator active!
+    setGolferShirtColor(rig, shirtColor);
+    return;
+  }
+
+  // Generic single-mesh Blockbench fallback
   rig.bodyGroup.children.forEach((child) => {
     if (child !== rig.customModelContainer) child.visible = false;
   });
   rig.customModelContainer.clear();
 
-  const clone = model.clone(true);
-  // Normalize height to ~2.0 yards so any Blockbench export fits the course scale
   const bbox = new THREE.Box3().setFromObject(clone);
   const size = new THREE.Vector3();
   bbox.getSize(size);
@@ -1036,6 +1145,134 @@ export function applyCustomGolferModel(rig: GolferRig, model: THREE.Group, shirt
   rig.customModelContainer.add(clone);
   rig.isCustomModel = true;
   if (shirtMats.length > 0) rig.shirtMaterials = shirtMats;
+}
+
+/** Mount Sculta-sculpted golf clubs (driver, iron/wedge, putter) onto the golfer's clubPivot with live Pro Shop finishes! */
+export function applyCustomClubs(rig: GolferRig, assets: CustomAssetOverrides): void {
+  const bindClubMaterials = (grp: THREE.Group): THREE.Group => {
+    const clone = grp.clone(true);
+    clone.traverse((o) => {
+      const mesh = o as THREE.Mesh;
+      if (!mesh.isMesh) return;
+      mesh.castShadow = true;
+      mesh.receiveShadow = true;
+      const n = (mesh.name || '').toLowerCase();
+      if (n.includes('club_head')) {
+        mesh.material = rig.clubHeadMaterial;
+      } else if (n.includes('club_face')) {
+        mesh.material = rig.clubFaceMaterial;
+      } else if (n.includes('shaft')) {
+        mesh.material = rig.shaftMaterial;
+      }
+    });
+    return clone;
+  };
+
+  const hasAnyClub = Boolean(assets.club_driver || assets.club_iron || assets.club_putter);
+  if (!hasAnyClub) return;
+
+  // Hide procedural grip & shaft since each Sculta club includes its own sculpted grip, tapered shaft & ferrule!
+  for (const s of rig.proceduralClubShafts) {
+    s.visible = false;
+  }
+
+  if (assets.club_driver) {
+    rig.clubHeads.wood.clear();
+    rig.clubHeads.wood.position.set(0, 0, 0);
+    rig.clubHeads.wood.add(bindClubMaterials(assets.club_driver));
+  }
+  if (assets.club_iron) {
+    rig.clubHeads.iron.clear();
+    rig.clubHeads.iron.position.set(0, 0, 0);
+    rig.clubHeads.iron.add(bindClubMaterials(assets.club_iron));
+
+    rig.clubHeads.wedge.clear();
+    rig.clubHeads.wedge.position.set(0, 0, 0);
+    const wedgeClone = bindClubMaterials(assets.club_iron);
+    wedgeClone.scale.set(0.96, 0.94, 0.96);
+    rig.clubHeads.wedge.add(wedgeClone);
+  }
+  if (assets.club_putter) {
+    rig.clubHeads.putter.clear();
+    rig.clubHeads.putter.position.set(0, 0, 0);
+    rig.clubHeads.putter.add(bindClubMaterials(assets.club_putter));
+  }
+}
+
+/**
+ * Bake a multi-material Sculta GLB tree (pine or oak) into a single vertex-colored BufferGeometry
+ * so an entire 100+ tree forest renders in 1 InstancedMesh draw call with wind-sway + SSS!
+ */
+export function mergeGltfToVertexColoredGeometry(group: THREE.Group): THREE.BufferGeometry {
+  group.updateMatrixWorld(true);
+  const parts: Array<{ geo: THREE.BufferGeometry; color: THREE.Color }> = [];
+  let totalVerts = 0;
+
+  group.traverse((o) => {
+    const mesh = o as THREE.Mesh;
+    if (!mesh.isMesh || !mesh.geometry) return;
+    const g = mesh.geometry.index ? mesh.geometry.toNonIndexed() : mesh.geometry.clone();
+    g.applyMatrix4(mesh.matrixWorld);
+    if (!g.attributes.normal) g.computeVertexNormals();
+    const mat = Array.isArray(mesh.material) ? mesh.material[0] : mesh.material;
+    const col = new THREE.Color(0x2d6930);
+    if (mat && 'color' in mat && (mat as THREE.MeshStandardMaterial).color instanceof THREE.Color) {
+      col.copy((mat as THREE.MeshStandardMaterial).color);
+    }
+    parts.push({ geo: g, color: col });
+    totalVerts += g.attributes.position.count;
+  });
+
+  const positions = new Float32Array(totalVerts * 3);
+  const normals = new Float32Array(totalVerts * 3);
+  const colors = new Float32Array(totalVerts * 3);
+
+  // Compute global Y bounds for subtle vertical AO shading (darker trunk base, sunlit crown tips!)
+  let minY = Infinity;
+  let maxY = -Infinity;
+  for (const p of parts) {
+    const pos = p.geo.attributes.position as THREE.BufferAttribute;
+    for (let i = 0; i < pos.count; i++) {
+      const y = pos.getY(i);
+      if (y < minY) minY = y;
+      if (y > maxY) maxY = y;
+    }
+  }
+  const ySpan = Math.max(0.01, maxY - minY);
+  const tmpCol = new THREE.Color();
+
+  let offset = 0;
+  for (const p of parts) {
+    const pos = p.geo.attributes.position as THREE.BufferAttribute;
+    const norm = p.geo.attributes.normal as THREE.BufferAttribute;
+    for (let i = 0; i < pos.count; i++) {
+      const idx = (offset + i) * 3;
+      const y = pos.getY(i);
+      positions[idx] = pos.getX(i);
+      positions[idx + 1] = y;
+      positions[idx + 2] = pos.getZ(i);
+
+      const ny = norm.getY(i);
+      normals[idx] = norm.getX(i);
+      normals[idx + 1] = ny;
+      normals[idx + 2] = norm.getZ(i);
+
+      const hFrac = Math.max(0, Math.min(1, (y - minY) / ySpan));
+      const shade = (0.76 + 0.28 * hFrac) * (0.86 + 0.14 * Math.max(0, Math.min(1, ny * 0.5 + 0.5)));
+      tmpCol.copy(p.color).multiplyScalar(shade);
+      colors[idx] = Math.min(1, tmpCol.r);
+      colors[idx + 1] = Math.min(1, tmpCol.g);
+      colors[idx + 2] = Math.min(1, tmpCol.b);
+    }
+    offset += pos.count;
+    p.geo.dispose();
+  }
+
+  const merged = new THREE.BufferGeometry();
+  merged.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+  merged.setAttribute('normal', new THREE.BufferAttribute(normals, 3));
+  merged.setAttribute('color', new THREE.BufferAttribute(colors, 3));
+  return merged;
 }
 
 export function setGolferShirtColor(rig: GolferRig, color: string): void {
